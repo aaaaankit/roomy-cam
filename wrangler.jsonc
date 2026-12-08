@@ -5,5 +5,11 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS"
-  }
+  },
+  "kv_namespaces": [
+    {
+      "binding": "DATASET_KV",
+      "id": "db1fa9ce3be44a16bc67caf41b6757a6"
+    }
+  ]
 }
