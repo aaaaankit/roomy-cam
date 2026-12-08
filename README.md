@@ -1,0 +1,201 @@
+# Roomy Cam
+
+Roomy Cam is a serverless Progressive Web App for iPhone that combines a full-screen camera, Gemini-powered compliments, random care check-ins, and hourly water-reminder notifications. It is served and deployed by Cloudflare Workers.
+
+The frontend has no build step or runtime dependencies. Static files are served by the Worker, API requests are handled in `worker.js`, and the Cloudflare KV namespace stores the editable dataset and push subscription.
+
+## Features
+
+- Full-screen camera interface optimized for iOS Safari and Add to Home Screen
+- Front/rear camera switching
+- Front-camera mirroring
+- JPEG image capture resized to 512 pixels wide
+- Gemini-generated, flirty one-sentence object compliments
+- Random care check-ins with configurable topics
+- PIN-protected dataset editor
+- iOS Web Push subscription support
+- Hourly Cloudflare Cron Trigger notifications
+- Zero-dependency service worker and VAPID JWT implementation
+
+## How It Works
+
+1. The camera page captures a 512 px-wide JPEG frame.
+2. The image is sent to `POST /api/compliment`.
+3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
+4. Gemini's response is returned to the frontend and displayed in the glass card.
+5. The frontend periodically requests a generated check-in from `POST /api/checkin`.
+6. The user can enable hourly alerts. The subscription is stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
+7. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
+
+## Repository Structure
+
+- `index.html` - Main camera PWA, scanning UI, check-in pop-ups, and notification controls
+- `dataset.html` - PIN-protected editor for the compliment tone and care dataset
+- `worker.js` - API routes, Gemini integration, KV storage, VAPID signing, and scheduled push handler
+- `sw.js` - Push and notification-click service worker
+- `manifest.json` - PWA manifest for standalone iOS mode
+- `wrangler.jsonc` - Worker, asset, KV, and cron configuration
+
+## Tech Stack
+
+- Vanilla HTML, CSS, and JavaScript
+- Cloudflare Workers and Worker Assets
+- Cloudflare KV
+- Google Gemini API
+- Web Push API and Web Crypto
+- Web App Manifest
+- iOS Safari PWA support
+
+## Requirements
+
+- A Cloudflare account
+- A Cloudflare Workers deployment with a KV namespace
+- A Google Gemini API key
+- Node.js and npm for Wrangler
+- An iPhone running iOS Safari for push notification testing
+
+## Cloudflare Setup
+
+### 1. Create or identify the KV namespace
+
+Create a KV namespace:
+
+```sh
+npx wrangler kv namespace create DATASET_KV
+```
+
+Update `wrangler.jsonc` with the returned namespace ID:
+
+```jsonc
+"kv_namespaces": [
+  {
+    "binding": "DATASET_KV",
+    "id": "YOUR_KV_NAMESPACE_ID"
+  }
+]
+```
+
+The Worker expects the dataset under the KV key `dataset` and the push subscription under `push_sub`.
+
+### 2. Configure secrets
+
+Set each secret in the Cloudflare dashboard or with Wrangler:
+
+```sh
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put TARGET_NAME
+npx wrangler secret put EDITOR_PIN
+npx wrangler secret put VAPID_PUBLIC_KEY
+npx wrangler secret put VAPID_PRIVATE_KEY
+```
+
+Required bindings and values:
+
+| Name | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` | Authenticates requests to the Gemini API |
+| `TARGET_NAME` | Name included in generated prompts and fallback text |
+| `EDITOR_PIN` | PIN used to authenticate the dataset editor |
+| `VAPID_PUBLIC_KEY` | Base64url P-256 public key used by Web Push |
+| `VAPID_PRIVATE_KEY` | Base64url P-256 private key scalar used for VAPID signing |
+
+Never commit API keys, PINs, private keys, or personal names.
+
+Generate a VAPID key pair with a Web Push VAPID key generator or compatible CLI. Use the generated public key and private-key value for the two Worker secrets. The public key must be a valid P-256 base64url application server key.
+
+### 3. Deploy
+
+From the repository root:
+
+```sh
+npx wrangler deploy
+```
+
+This deploys `worker.js`, serves the repository assets through `ASSETS`, binds `DATASET_KV`, and enables the hourly cron defined by `0 * * * *`.
+
+No frontend build command or package installation is required.
+
+## Local Development
+
+```sh
+npx wrangler dev
+```
+
+For local secrets, create `.dev.vars` in the repository root:
+
+```dotenv
+GEMINI_API_KEY=...
+TARGET_NAME=...
+EDITOR_PIN=...
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+```
+
+Keep `.dev.vars` out of source control. Local camera access also requires a secure context; browser support is usually available at `localhost` or a forwarded HTTPS URL.
+
+## iPhone Setup
+
+1. Open the deployed Worker URL in iOS Safari.
+2. Choose **Share** → **Add to Home Screen**.
+3. Open Roomy Cam from the Home Screen for standalone PWA behavior.
+4. Allow camera access.
+5. Tap **Enable Alerts** and allow notification permission.
+6. Open `/dataset.html` and enter `EDITOR_PIN` to customize the dataset.
+
+Push notifications work as an installed PWA notification flow. They may not be available in ordinary Safari tabs or unsupported iOS environments.
+
+## Dataset Editor
+
+The editor is available at `/dataset.html`. It manages:
+
+- **Tone** - The style supplied to the compliment prompt
+- **Check-In Subjects** - Topics randomly selected for care check-ins
+- **Fine-Tuning Notes** - Personalized rules, facts, or examples randomly sampled during compliment generation
+
+The editor sends the PIN in the `x-editor-pin` request header. Saving replaces the `dataset` KV value as JSON.
+
+Default data is used when no dataset or selected field is available:
+
+```json
+{
+  "tone": "Witty, charming, smooth-talking, playful, no emojis",
+  "checkinTopics": ["drinking water", "eating something", "going for a walk"],
+  "notes": [
+    "Keep compliments to one punchy sentence.",
+    "Creatively connect the scanned object to their personality or looks."
+  ]
+}
+```
+
+## API Routes
+
+| Method | Route | Authentication | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>" }` |
+| `POST` | `/api/checkin` | None | Generates a JSON check-in question and Yes/No replies |
+| `GET` | `/api/dataset` | `x-editor-pin` | Reads the current dataset |
+| `POST` | `/api/dataset` | `x-editor-pin` | Replaces the current dataset |
+| `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
+| `POST` | `/api/subscribe` | None | Stores the iPhone push subscription |
+| `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
+
+Any route not matched by the API handlers is served as a static asset by `ASSETS`.
+
+## Security
+
+- Keep all credentials in Worker Secrets.
+- Do not place personal names or sensitive dataset content in public source files.
+- Rotate `EDITOR_PIN`, `GEMINI_API_KEY`, or VAPID keys if they are exposed.
+- The dataset editor is protected by the configured PIN, but it is not a substitute for a full user-authentication system.
+- Dataset and push-subscription JSON is stored in Cloudflare KV.
+- Gemini API requests are proxied through the Worker so the browser does not receive the Gemini API key.
+
+## Cron Behavior
+
+The scheduled handler runs at the start of every hour:
+
+```text
+0 * * * *
+```
+
+It loads `push_sub` from KV and sends a push ping to the saved endpoint. The service worker receives the ping and calls `/api/water-reminder` to obtain fresh notification text.
