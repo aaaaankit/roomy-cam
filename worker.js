@@ -50,8 +50,16 @@ export default {
       const dataset = saved ? JSON.parse(saved) : DEFAULT_DATASET;
       const targetName = env.TARGET_NAME || "there";
 
-      const notesBlock = dataset.notes?.length
-        ? `\nUse these personal details, rules, and examples to guide your style:\n- ${dataset.notes.join("\n- ")}`
+      const allNotes = Array.isArray(dataset.notes) ? [...dataset.notes] : [];
+      // Fisher-Yates shuffle
+      for (let i = allNotes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [allNotes[i], allNotes[j]] = [allNotes[j], allNotes[i]];
+      }
+      const pickedNotes = allNotes.slice(0, 2); // Change 2 to however many random notes you want
+
+      const notesBlock = pickedNotes.length
+        ? `\nOptionally weave in one of these details or styles if it fits naturally (do not force all of them):\n- ${pickedNotes.join("\n- ")}`
         : "";
 
       const prompt = `You are a ${dataset.tone} assistant. The user's name is ${targetName}. Identify the main object in this photo and write a single-sentence flirty compliment creatively connecting their name and the object.${notesBlock}`;
