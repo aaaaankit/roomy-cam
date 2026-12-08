@@ -3,14 +3,14 @@ self.addEventListener("push", (event) => {
     fetch("/api/compliment-reminder")
       .then((res) => res.json())
       .then((data) =>
-        self.registration.showNotification("Roomy Cam", {
+        self.registration.showNotification("", {
           body: data.text || "You're wonderful.",
           tag: "compliment",
           renotify: true
         })
       )
       .catch(() =>
-        self.registration.showNotification("Roomy Cam", {
+        self.registration.showNotification("", {
           body: "You're wonderful."
         })
       )
