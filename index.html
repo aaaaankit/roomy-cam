@@ -80,6 +80,7 @@
 
   <div class="ui-layer">
     <div class="top-bar">
+      <button class="flip-btn" id="notifyBtn">Enable Alerts</button>
       <button class="flip-btn" id="flipBtn">Flip Camera</button>
     </div>
     <div class="bottom-area">
@@ -220,6 +221,52 @@
     };
 
     scheduleNextCheckin();
+
+    // --- Hourly iOS Push Notifications ---
+    const notifyBtn = document.getElementById('notifyBtn');
+
+    function urlBase64ToUint8Array(base64String) {
+      const pad = '='.repeat((4 - (base64String.length % 4)) % 4);
+      const raw = atob((base64String + pad).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(raw, c => c.charCodeAt(0));
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js');
+    }
+
+    notifyBtn.onclick = async () => {
+      if (!('PushManager' in window)) {
+        output.textContent = 'Add this site to your iPhone Home Screen first, then open it from there to enable alerts.';
+        return;
+      }
+
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          output.textContent = 'Notification permission denied.';
+          return;
+        }
+
+        const reg = await navigator.serviceWorker.ready;
+        const { publicKey } = await (await fetch('/api/vapid-public-key')).json();
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey)
+        });
+
+        await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sub)
+        });
+
+        notifyBtn.textContent = 'Alerts On';
+        output.textContent = 'Hourly water reminders are active!';
+      } catch (err) {
+        output.textContent = 'Alert error: ' + err.message;
+      }
+    };
   </script>
 </body>
 </html>
