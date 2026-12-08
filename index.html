@@ -52,14 +52,6 @@
     const output = document.getElementById('output');
     const scanBtn = document.getElementById('scanBtn');
 
-    let dataset = { userName: "Ankit", tone: "Witty, charming, no emojis", notes: [] };
-
-    // Load live dataset from Cloudflare KV
-    fetch('/api/dataset')
-      .then(r => r.json())
-      .then(d => { dataset = d; })
-      .catch(() => {});
-
     navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' } },
       audio: false
@@ -79,30 +71,16 @@
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
         const base64Image = canvas.toDataURL('image/jpeg', 0.7).split(',')[1];
 
-        const notesBlock = dataset.notes.length
-          ? `\nUse these personal details, rules, and examples to guide your style:\n- ${dataset.notes.join('\n- ')}`
-          : '';
-
-        const prompt = `You are a ${dataset.tone} assistant. The user's name is ${dataset.userName}. Identify the main object in this photo and write a single-sentence flirty compliment creatively connecting their name and the object.${notesBlock}`;
-
         const res = await fetch('/api/compliment', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: 'image/jpeg', data: base64Image } }
-              ]
-            }]
-          })
+          body: JSON.stringify({ image: base64Image })
         });
 
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
 
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        output.textContent = text ? text.trim() : `Looking good, ${dataset.userName}.`;
+        output.textContent = data.text;
       } catch (err) {
         output.textContent = 'Error: ' + err.message;
       } finally {
