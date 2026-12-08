@@ -1,9 +1,8 @@
 const DEFAULT_DATASET = {
-  tone: "Witty, charming, smooth-talking, playful, with emojis",
+  tone: "Witty, charming, smooth-talking, playful, no emojis",
   notes: [
     "Keep compliments to one punchy sentence.",
-    "Creatively connect the scanned object to their personality or looks.",
-    "If a person in detected, assume its the person itself and compliment their looks rather than object."
+    "Creatively connect the scanned object to their personality or looks."
   ]
 };
 
@@ -11,7 +10,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // 1. PIN-protected Dataset API (GET & POST)
+    // 1. PIN-protected Dataset API
     if (url.pathname === "/api/dataset") {
       const pin = request.headers.get("x-editor-pin");
       if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
@@ -43,7 +42,54 @@ export default {
       }
     }
 
-    // 2. Gemini Proxy (builds prompt server-side using secret TARGET_NAME)
+    // 2. Random Care Check-In API (water, food, walk)
+    if (url.pathname === "/api/checkin" && request.method === "POST") {
+      const topics = ["drinking water", "eating something", "going for a walk"];
+      const topic = topics[Math.floor(Math.random() * topics.length)];
+      const targetName = env.TARGET_NAME || "babe";
+
+      const prompt = `You are a loving, playful, slightly teasing boyfriend checking in on ${targetName}.
+Topic: ${topic}.
+Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no emojis):
+{
+  "question": "A cute, creative reminder asking if ${targetName} has done this (${topic}) yet.",
+  "yesReply": "A proud, affectionate boyfriend response (like 'I'm so proud of you' but more charming and fancy).",
+  "noReply": "A cute, playful scolding (like 'Daddy is not happy with this' or playfully bossing them to go do it right now)."
+}`;
+
+      const geminiRes = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: "application/json" }
+          })
+        }
+      );
+
+      const data = await geminiRes.json();
+      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+      try {
+        const parsed = JSON.parse(rawText);
+        return new Response(JSON.stringify(parsed), {
+          headers: { "Content-Type": "application/json" }
+        });
+      } catch {
+        return new Response(JSON.stringify({
+          question: `Quick check-in, ${targetName}—have you tried ${topic} today?`,
+          yesReply: `That's my girl, ${targetName}. I'm so proud of you.`,
+          noReply: `Daddy is not happy with this, ${targetName}. Go take care of yourself right now.`
+        }), { headers: { "Content-Type": "application/json" } });
+      }
+    }
+
+    // 3. Compliment Proxy (uses secret TARGET_NAME + 2 random dataset notes)
     if (url.pathname === "/api/compliment" && request.method === "POST") {
       const { image } = await request.json();
       const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
@@ -51,12 +97,11 @@ export default {
       const targetName = env.TARGET_NAME || "there";
 
       const allNotes = Array.isArray(dataset.notes) ? [...dataset.notes] : [];
-      // Fisher-Yates shuffle
       for (let i = allNotes.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [allNotes[i], allNotes[j]] = [allNotes[j], allNotes[i]];
       }
-      const pickedNotes = allNotes.slice(0, 2); // Change 2 to however many random notes you want
+      const pickedNotes = allNotes.slice(0, 2);
 
       const notesBlock = pickedNotes.length
         ? `\nOptionally weave in one of these details or styles if it fits naturally (do not force all of them):\n- ${pickedNotes.join("\n- ")}`
