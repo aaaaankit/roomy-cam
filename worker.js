@@ -7,11 +7,112 @@ const DEFAULT_DATASET = {
   ]
 };
 
+// --- Zero-dependency VAPID JWT helpers ---
+function b64uToBytes(str) {
+  const pad = "=".repeat((4 - (str.length % 4)) % 4);
+  const bin = atob((str + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+function bytesToB64u(bytes) {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function sendWebPush(subscription, env) {
+  const pubBytes = b64uToBytes(env.VAPID_PUBLIC_KEY);
+  const jwk = {
+    kty: "EC",
+    crv: "P-256",
+    x: bytesToB64u(pubBytes.slice(1, 33)),
+    y: bytesToB64u(pubBytes.slice(33, 65)),
+    d: env.VAPID_PRIVATE_KEY
+  };
+
+  const key = await crypto.subtle.importKey(
+    "jwk", jwk, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+  );
+
+  const enc = new TextEncoder();
+  const header = bytesToB64u(enc.encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const payload = bytesToB64u(enc.encode(JSON.stringify({
+    aud: new URL(subscription.endpoint).origin,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: "mailto:alerts@roomy-cam.app"
+  })));
+
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" },
+    key,
+    enc.encode(`${header}.${payload}`)
+  );
+
+  const jwt = `${header}.${payload}.${bytesToB64u(new Uint8Array(sig))}`;
+
+  await fetch(subscription.endpoint, {
+    method: "POST",
+    headers: {
+      TTL: "86400",
+      Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}`
+    }
+  });
+}
+
 export default {
+  // Runs every hour via Cloudflare Cron Trigger
+  async scheduled(event, env) {
+    if (!env.DATASET_KV || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+    const savedSub = await env.DATASET_KV.get("push_sub");
+    if (!savedSub) return;
+    await sendWebPush(JSON.parse(savedSub), env);
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // 1. PIN-protected Dataset API
+    // 1. Return VAPID Public Key to frontend
+    if (url.pathname === "/api/vapid-public-key" && request.method === "GET") {
+      return new Response(JSON.stringify({ publicKey: env.VAPID_PUBLIC_KEY || "" }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    // 2. Save iPhone Push Subscription in KV
+    if (url.pathname === "/api/subscribe" && request.method === "POST") {
+      const sub = await request.text();
+      await env.DATASET_KV.put("push_sub", sub);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    // 3. Cute Water Reminder for Hourly Push Notification
+    if (url.pathname === "/api/water-reminder" && request.method === "GET") {
+      const targetName = env.TARGET_NAME || "babe";
+      const prompt = `You are a loving, playful boyfriend. Write one short, cute, creative push notification reminding ${targetName} to drink water right now. Keep it under 15 words and do not use emojis.`;
+
+      const geminiRes = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        }
+      );
+
+      const data = await geminiRes.json();
+      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+        || `Hey ${targetName}, go grab a glass of water for me.`;
+      return new Response(JSON.stringify({ text }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    // 4. PIN-protected Dataset API
     if (url.pathname === "/api/dataset") {
       const pin = request.headers.get("x-editor-pin");
       if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
@@ -29,12 +130,6 @@ export default {
       }
 
       if (request.method === "POST") {
-        if (!env.DATASET_KV) {
-          return new Response(JSON.stringify({ error: "DATASET_KV binding missing" }), {
-            status: 500,
-            headers: { "Content-Type": "application/json" }
-          });
-        }
         const body = await request.text();
         await env.DATASET_KV.put("dataset", body);
         return new Response(JSON.stringify({ ok: true }), {
@@ -43,7 +138,7 @@ export default {
       }
     }
 
-    // 2. Random Care Check-In API (water, food, walk)
+    // 5. In-App Random Check-In API
     if (url.pathname === "/api/checkin" && request.method === "POST") {
       const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
       const dataset = saved ? JSON.parse(saved) : DEFAULT_DATASET;
@@ -81,8 +176,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
       const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
       try {
-        const parsed = JSON.parse(rawText);
-        return new Response(JSON.stringify(parsed), {
+        return new Response(JSON.stringify(JSON.parse(rawText)), {
           headers: { "Content-Type": "application/json" }
         });
       } catch {
@@ -94,7 +188,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
       }
     }
 
-    // 3. Compliment Proxy (uses secret TARGET_NAME + 2 random dataset notes)
+    // 6. Compliment Proxy
     if (url.pathname === "/api/compliment" && request.method === "POST") {
       const { image } = await request.json();
       const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
