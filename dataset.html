@@ -45,10 +45,13 @@
     .btn-primary { background: #0a84ff; color: #fff; width: 100%; }
     .btn-add { background: #30d158; color: #000; white-space: nowrap; }
 
-    .note-list { display: flex; flex-direction: column; gap: 10px; }
-    .note-item { display: flex; gap: 8px; align-items: flex-start; background: #252528; padding: 10px; border-radius: 12px; }
-    .note-item textarea { margin-bottom: 0; min-height: 44px; padding: 8px 10px; background: transparent; border: 1px solid transparent; }
-    .note-item textarea:focus { background: #1c1c1e; border-color: #0a84ff; outline: none; }
+    .item-list { display: flex; flex-direction: column; gap: 10px; }
+    .list-item { display: flex; gap: 8px; align-items: flex-start; background: #252528; padding: 10px; border-radius: 12px; }
+    .list-item textarea, .list-item input[type="text"] {
+      margin-bottom: 0; padding: 8px 10px; background: transparent; border: 1px solid transparent;
+    }
+    .list-item textarea { min-height: 44px; }
+    .list-item textarea:focus, .list-item input[type="text"]:focus { background: #1c1c1e; border-color: #0a84ff; outline: none; }
     .btn-del { background: rgba(255, 69, 58, 0.15); color: #ff453a; border: none; border-radius: 8px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 
     .status { text-align: center; font-size: 14px; margin-top: 12px; min-height: 20px; color: #30d158; }
@@ -76,12 +79,21 @@
   </div>
 
   <div class="card">
+    <label>Pop-up Check-In Subjects</label>
+    <div class="add-row">
+      <input id="newTopic" type="text" placeholder="e.g. drinking water, stretching, taking meds..." />
+      <button class="btn btn-add" id="addTopicBtn">+ Add</button>
+    </div>
+    <div class="item-list" id="topicList"></div>
+  </div>
+
+  <div class="card">
     <label>Fine-Tuning Notes, Inside Jokes & Examples</label>
     <div class="add-row">
       <input id="newNote" type="text" placeholder="Add a fact, rule, or example compliment..." />
       <button class="btn btn-add" id="addBtn">+ Add</button>
     </div>
-    <div class="note-list" id="noteList"></div>
+    <div class="item-list" id="noteList"></div>
   </div>
 
   <button class="btn btn-primary" id="saveBtn">Save Dataset</button>
@@ -92,18 +104,45 @@
     const pinInput = document.getElementById('pinInput');
     const lockErr = document.getElementById('lockErr');
     const toneEl = document.getElementById('tone');
+    const newTopicEl = document.getElementById('newTopic');
+    const topicListEl = document.getElementById('topicList');
     const newNoteEl = document.getElementById('newNote');
     const noteListEl = document.getElementById('noteList');
     const statusEl = document.getElementById('status');
 
+    const DEFAULT_TOPICS = ["drinking water", "eating something", "going for a walk"];
+
     let activePin = '';
     let notes = [];
+    let checkinTopics = [];
+
+    function renderTopics() {
+      topicListEl.innerHTML = '';
+      checkinTopics.forEach((text, index) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = text;
+        inp.oninput = (e) => { checkinTopics[index] = e.target.value; };
+
+        const del = document.createElement('button');
+        del.className = 'btn-del';
+        del.textContent = '×';
+        del.onclick = () => { checkinTopics.splice(index, 1); renderTopics(); };
+
+        row.appendChild(inp);
+        row.appendChild(del);
+        topicListEl.appendChild(row);
+      });
+    }
 
     function renderNotes() {
       noteListEl.innerHTML = '';
       notes.forEach((text, index) => {
         const row = document.createElement('div');
-        row.className = 'note-item';
+        row.className = 'list-item';
 
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -135,6 +174,10 @@
         activePin = pin;
         toneEl.value = data.tone || '';
         notes = Array.isArray(data.notes) ? data.notes : [];
+        checkinTopics = Array.isArray(data.checkinTopics) && data.checkinTopics.length
+          ? data.checkinTopics
+          : [...DEFAULT_TOPICS];
+        renderTopics();
         renderNotes();
         lockScreen.classList.add('hidden');
       } catch (err) {
@@ -144,6 +187,15 @@
 
     document.getElementById('unlockBtn').onclick = unlock;
     pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+
+    document.getElementById('addTopicBtn').onclick = () => {
+      const val = newTopicEl.value.trim();
+      if (!val) return;
+      checkinTopics.unshift(val);
+      newTopicEl.value = '';
+      renderTopics();
+    };
+    newTopicEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('addTopicBtn').click(); });
 
     document.getElementById('addBtn').onclick = () => {
       const val = newNoteEl.value.trim();
@@ -159,6 +211,7 @@
       statusEl.textContent = 'Saving...';
       const payload = {
         tone: toneEl.value.trim(),
+        checkinTopics: checkinTopics.map(t => t.trim()).filter(Boolean),
         notes: notes.map(n => n.trim()).filter(Boolean)
       };
 
