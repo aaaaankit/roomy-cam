@@ -24,7 +24,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 1. The camera page captures a 512 px-wide JPEG frame.
 2. The image is sent to `POST /api/compliment`.
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
-4. On each scan, the Worker also asks Spotify to play a random track from the configured playlist.
+4. On each scan, the Worker uses that app's saved device ID to select its Spotify refresh token and asks that account to play a random track from the configured playlist.
 5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the page offers a link to wake Spotify.
 6. The frontend periodically requests a generated check-in from `POST /api/checkin`.
 7. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
@@ -121,7 +121,9 @@ Create a Spotify Developer app with Web API access. Add this exact redirect URI 
 https://<your-worker-host>/api/spotify/callback
 ```
 
-In Spotify Development Mode, add the account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect the account from the **Connect Spotify** button on the camera screen; this does not require the dataset editor PIN. Set the playlist in `/dataset.html` after unlocking the editor. OAuth uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie.
+In Spotify Development Mode, add each account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect Spotify from the camera screen on each phone; this does not require the dataset editor PIN. Each browser/PWA storage context creates a persistent device ID in local storage, and the Worker associates its Spotify refresh token with that ID in KV. OAuth prompts the user to confirm the Spotify account, and uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie. Set the shared playlist in `/dataset.html` after unlocking the editor.
+
+Existing tokens saved under the former shared `spotify_refresh_token` KV key are not assigned to a device. Connect Spotify again from each phone to associate the correct account with that phone.
 
 The connected account needs Spotify Premium and an active Spotify playback device. If a scan cannot find an active device, use the **Tap to Wake Spotify** link. Choose or paste a playlist URL/URI in the dataset editor; the default is `spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ`.
 
@@ -165,7 +167,7 @@ Keep `.dev.vars` out of source control. Local camera access also requires a secu
 2. Choose **Share** → **Add to Home Screen**.
 3. Open Roomy Cam from the Home Screen for standalone PWA behavior.
 4. Allow camera access.
-5. Tap **Connect Spotify** and authorize the account in Spotify.
+5. Tap **Connect Spotify** and authorize the desired Spotify account. Repeat on each phone to connect its account.
 6. Tap **Alerts** and allow notification permission.
 7. Open `/dataset.html` and enter `EDITOR_PIN` to customize the playlist and dataset.
 8. Enable **Compliments** separately for random compliment notifications.
@@ -201,16 +203,16 @@ Default data is used when no dataset or selected field is available:
 
 | Method | Route | Authentication | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>" }` |
+| `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>", "deviceId": "<local device ID>" }` and triggers playback for that device's Spotify account |
 | `POST` | `/api/checkin` | None | Generates a JSON check-in question and Yes/No replies |
 | `GET` | `/api/dataset` | `x-editor-pin` | Reads the current dataset |
 | `POST` | `/api/dataset` | `x-editor-pin` | Replaces the current dataset |
 | `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
 | `POST` | `/api/subscribe` | None | Adds a device to the water reminder subscription list |
 | `POST` | `/api/subscribe-compliments` | None | Adds a device to the compliment subscription list |
-| `GET` | `/api/spotify/login` | None | Starts Spotify OAuth and redirects to Spotify |
-| `GET` | `/api/spotify/callback` | OAuth state | Completes OAuth and stores the refresh token in KV |
-| `GET` | `/api/spotify/status` | None | Checks whether Spotify is connected |
+| `GET` | `/api/spotify/login?deviceId=...` | None | Starts Spotify OAuth for the requesting device and redirects to Spotify |
+| `GET` | `/api/spotify/callback` | OAuth state | Completes OAuth and stores that device's refresh token in KV |
+| `GET` | `/api/spotify/status?deviceId=...` | None | Checks whether Spotify is connected for that device |
 | `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
 | `GET` | `/api/compliment-reminder` | None | Generates a short, notification-sized compliment |
 
@@ -223,7 +225,7 @@ Any route not matched by the API handlers is served as a static asset by `ASSETS
 - Rotate `EDITOR_PIN`, `GEMINI_API_KEY`, or VAPID keys if they are exposed.
 - The dataset editor is protected by the configured PIN, but it is not a substitute for a full user-authentication system.
 - Dataset and push-subscription JSON is stored in Cloudflare KV.
-- Spotify's OAuth refresh token is stored in Cloudflare KV and is never sent to the browser.
+- Spotify refresh tokens are stored per device in Cloudflare KV and are never sent to the browser. Device IDs associate browser storage with tokens; they are not user authentication credentials.
 - Gemini API requests are proxied through the Worker so the browser does not receive the Gemini API key.
 
 ## Cron Behavior

@@ -121,6 +121,19 @@
     const spotifyBtn = document.getElementById('spotifyBtn');
     const wakeSpotifyBtn = document.getElementById('wakeSpotifyBtn');
 
+    function getDeviceId() {
+      let id = localStorage.getItem('roomy_device_id');
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id || '')) {
+        id = typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem('roomy_device_id', id);
+      }
+      return id;
+    }
+
+    const deviceId = getDeviceId();
+
     const popupOverlay = document.getElementById('popupOverlay');
     const popupText = document.getElementById('popupText');
     const yesNoActions = document.getElementById('yesNoActions');
@@ -133,7 +146,7 @@
 
     async function refreshSpotifyState() {
       try {
-        const res = await fetch('/api/spotify/status');
+        const res = await fetch(`/api/spotify/status?deviceId=${encodeURIComponent(deviceId)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const { connected } = await res.json();
         spotifyBtn.textContent = connected ? 'Spotify ✓' : 'Connect Spotify';
@@ -144,7 +157,7 @@
     }
 
     spotifyBtn.onclick = () => {
-      window.location.href = '/api/spotify/login';
+      window.location.href = `/api/spotify/login?deviceId=${encodeURIComponent(deviceId)}`;
     };
 
     const spotifyCallback = new URLSearchParams(window.location.search).get('spotify');
@@ -202,7 +215,7 @@
         const res = await fetch('/api/compliment', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64Image })
+          body: JSON.stringify({ image: base64Image, deviceId })
         });
 
         const data = await res.json();

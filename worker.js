@@ -46,12 +46,22 @@ function normalizePlaylistUri(value) {
   return DEFAULT_PLAYLIST_URI;
 }
 
-async function triggerSpotifyPlayback(env, playlistUri) {
+function isValidDeviceId(deviceId) {
+  return typeof deviceId === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(deviceId);
+}
+
+async function triggerSpotifyPlayback(env, playlistUri, deviceId) {
   if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
     return "not_configured";
   }
+  if (deviceId !== undefined && !isValidDeviceId(deviceId)) {
+    return "error";
+  }
 
-  const refreshToken = await env.DATASET_KV.get("spotify_refresh_token");
+  const tokenKey = deviceId === undefined
+    ? "spotify_refresh_token"
+    : `spotify_token:${deviceId}`;
+  const refreshToken = await env.DATASET_KV.get(tokenKey);
   if (!refreshToken) return "not_connected";
 
   const basicAuth = btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`);
@@ -70,7 +80,7 @@ async function triggerSpotifyPlayback(env, playlistUri) {
 
   const tokenData = await tokenRes.json();
   if (tokenData.refresh_token) {
-    await env.DATASET_KV.put("spotify_refresh_token", tokenData.refresh_token);
+    await env.DATASET_KV.put(tokenKey, tokenData.refresh_token);
   }
   if (!tokenData.access_token) return "auth_error";
 
@@ -236,8 +246,13 @@ export default {
         });
       }
 
+      const deviceId = url.searchParams.get("deviceId");
+      if (!isValidDeviceId(deviceId)) {
+        return new Response("A valid deviceId is required.", { status: 400 });
+      }
+
       const state = crypto.randomUUID();
-      await env.DATASET_KV.put(`oauth_state:${state}`, "1", {
+      await env.DATASET_KV.put(`oauth_state:${state}`, deviceId, {
         expirationTtl: 600
       });
       const redirectUri = `${url.origin}/api/spotify/callback`;
@@ -250,6 +265,7 @@ export default {
         "user-modify-playback-state user-read-playback-state"
       );
       authUrl.searchParams.set("state", state);
+      authUrl.searchParams.set("show_dialog", "true");
       const headers = new Headers({ Location: authUrl.toString() });
       headers.set(
         "Set-Cookie",
@@ -274,7 +290,7 @@ export default {
         && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(state)
         ? await env.DATASET_KV.get(`oauth_state:${state}`)
         : null;
-      if (!validState) {
+      if (!isValidDeviceId(validState)) {
         return new Response(
           "Invalid or expired Spotify login session. Go back and try again.",
           { status: 401 }
@@ -308,13 +324,20 @@ export default {
         return new Response("Spotify authorization failed", { status: 400 });
       }
 
-      await env.DATASET_KV.put("spotify_refresh_token", tokenData.refresh_token);
+      await env.DATASET_KV.put(`spotify_token:${validState}`, tokenData.refresh_token);
       return Response.redirect(`${url.origin}/?spotify=connected`, 302);
     }
 
     if (url.pathname === "/api/spotify/status" && request.method === "GET") {
+      const deviceId = url.searchParams.get("deviceId");
+      if (!isValidDeviceId(deviceId)) {
+        return new Response(JSON.stringify({ error: "A valid deviceId is required." }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
       const token = env.DATASET_KV
-        ? await env.DATASET_KV.get("spotify_refresh_token")
+        ? await env.DATASET_KV.get(`spotify_token:${deviceId}`)
         : null;
       return new Response(JSON.stringify({ connected: Boolean(token) }), {
         headers: { "Content-Type": "application/json" }
@@ -506,7 +529,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
 
     // 6. Compliment Proxy
     if (url.pathname === "/api/compliment" && request.method === "POST") {
-      const { image } = await request.json();
+      const { image, deviceId } = await request.json();
       const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
       const dataset = saved ? JSON.parse(saved) : DEFAULT_DATASET;
       const targetName = env.TARGET_NAME || "there";
@@ -543,7 +566,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
           })
         }
       );
-      const spotifyRequest = triggerSpotifyPlayback(env, playlistUri).catch((error) => {
+      const spotifyRequest = triggerSpotifyPlayback(env, playlistUri, deviceId).catch((error) => {
         console.error("Spotify playback request failed:", error);
         return "error";
       });
