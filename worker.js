@@ -1,5 +1,8 @@
+const DEFAULT_PLAYLIST_URI = "spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ";
+
 const DEFAULT_DATASET = {
   tone: "Witty, charming, smooth-talking, playful, no emojis",
+  spotifyPlaylistUri: DEFAULT_PLAYLIST_URI,
   checkinTopics: ["drinking water", "eating something", "going for a walk"],
   notes: [
     "Keep compliments to one punchy sentence.",
@@ -18,6 +21,89 @@ function bytesToB64u(bytes) {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function normalizePlaylistUri(value) {
+  if (typeof value !== "string" || !value.trim()) return DEFAULT_PLAYLIST_URI;
+  const input = value.trim();
+  const uriMatch = input.match(/^spotify:playlist:([A-Za-z0-9]+)$/);
+  if (uriMatch) return `spotify:playlist:${uriMatch[1]}`;
+
+  try {
+    const url = new URL(input);
+    const segments = url.pathname.split("/").filter(Boolean);
+    const playlistIndex = segments.indexOf("playlist");
+    const id = playlistIndex >= 0 ? segments[playlistIndex + 1] : "";
+    if (url.protocol === "https:"
+      && url.hostname === "open.spotify.com"
+      && typeof id === "string"
+      && /^[A-Za-z0-9]+$/.test(id)) {
+      return `spotify:playlist:${id}`;
+    }
+  } catch {
+    return DEFAULT_PLAYLIST_URI;
+  }
+  return DEFAULT_PLAYLIST_URI;
+}
+
+function createSpotifyOAuthState() {
+  return bytesToB64u(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+function clearSpotifyOAuthCookie(response) {
+  response.headers.append(
+    "Set-Cookie",
+    "spotify_oauth_state=; Max-Age=0; Path=/api/spotify/callback; Secure; HttpOnly; SameSite=Lax"
+  );
+  return response;
+}
+
+async function triggerSpotifyPlayback(env, playlistUri) {
+  if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
+    return "not_configured";
+  }
+
+  const refreshToken = await env.DATASET_KV.get("spotify_refresh_token");
+  if (!refreshToken) return "not_connected";
+
+  const basicAuth = btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`);
+  const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${basicAuth}`,
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: refreshToken
+    })
+  });
+  if (!tokenRes.ok) return "auth_error";
+
+  const tokenData = await tokenRes.json();
+  if (tokenData.refresh_token) {
+    await env.DATASET_KV.put("spotify_refresh_token", tokenData.refresh_token);
+  }
+  if (!tokenData.access_token) return "auth_error";
+
+  const contextUri = normalizePlaylistUri(playlistUri);
+  const play = (position) => fetch("https://api.spotify.com/v1/me/player/play", {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${tokenData.access_token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      context_uri: contextUri,
+      offset: { position }
+    })
+  });
+
+  let playRes = await play(Math.floor(Math.random() * 30));
+  if (playRes.status === 400) playRes = await play(0);
+  if ([200, 202, 204].includes(playRes.status)) return "playing";
+  if (playRes.status === 404) return "no_device";
+  return "error";
 }
 
 const MIN_COMPLIMENT_INTERVAL_MS = 60 * 60 * 1000;
@@ -153,6 +239,110 @@ export default {
 
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    if (url.pathname === "/api/spotify/login" && request.method === "POST") {
+      const pin = request.headers.get("x-editor-pin");
+      if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
+        return new Response(JSON.stringify({ error: "Invalid PIN" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
+        return new Response(JSON.stringify({ error: "Spotify is not configured" }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+
+      const state = createSpotifyOAuthState();
+      const redirectUri = `${url.origin}/api/spotify/callback`;
+      const authUrl = new URL("https://accounts.spotify.com/authorize");
+      authUrl.searchParams.set("client_id", env.SPOTIFY_CLIENT_ID);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set(
+        "scope",
+        "user-modify-playback-state user-read-playback-state"
+      );
+      authUrl.searchParams.set("state", state);
+      return new Response(JSON.stringify({ authUrl: authUrl.toString() }), {
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "Set-Cookie": `spotify_oauth_state=${state}; Max-Age=600; Path=/api/spotify/callback; Secure; HttpOnly; SameSite=Lax`
+        }
+      });
+    }
+
+    if (url.pathname === "/api/spotify/callback" && request.method === "GET") {
+      if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
+        return new Response("Spotify is not configured", { status: 503 });
+      }
+
+      const state = url.searchParams.get("state");
+      const stateCookie = request.headers.get("cookie")
+        ?.split(";")
+        .map((cookie) => cookie.trim())
+        .find((cookie) => cookie.startsWith("spotify_oauth_state="))
+        ?.slice("spotify_oauth_state=".length);
+      if (!state || !/^[A-Za-z0-9_-]{43}$/.test(state) || stateCookie !== state) {
+        return new Response("Invalid Spotify authorization state", { status: 401 });
+      }
+
+      if (url.searchParams.has("error")) {
+        return clearSpotifyOAuthCookie(
+          Response.redirect(`${url.origin}/dataset.html?spotify=denied`, 302)
+        );
+      }
+      const code = url.searchParams.get("code");
+      if (!code) {
+        return clearSpotifyOAuthCookie(
+          new Response("Missing Spotify authorization code", { status: 400 })
+        );
+      }
+
+      const redirectUri = `${url.origin}/api/spotify/callback`;
+      const tokenRes = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${btoa(`${env.SPOTIFY_CLIENT_ID}:${env.SPOTIFY_CLIENT_SECRET}`)}`,
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri
+        })
+      });
+      const tokenData = await tokenRes.json();
+      if (!tokenRes.ok || !tokenData.refresh_token) {
+        return clearSpotifyOAuthCookie(
+          new Response("Spotify authorization failed", { status: 400 })
+        );
+      }
+
+      await env.DATASET_KV.put("spotify_refresh_token", tokenData.refresh_token);
+      return clearSpotifyOAuthCookie(
+        Response.redirect(`${url.origin}/dataset.html?spotify=connected`, 302)
+      );
+    }
+
+    if (url.pathname === "/api/spotify/status" && request.method === "GET") {
+      const pin = request.headers.get("x-editor-pin");
+      if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
+        return new Response(JSON.stringify({ error: "Invalid PIN" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const token = env.DATASET_KV
+        ? await env.DATASET_KV.get("spotify_refresh_token")
+        : null;
+      return new Response(JSON.stringify({ connected: Boolean(token) }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
 
     // 1. Return VAPID Public Key to frontend
     if (url.pathname === "/api/vapid-public-key" && request.method === "GET") {
@@ -355,9 +545,10 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
         ? `\nOptionally weave in one of these details or styles if it fits naturally (do not force all of them):\n- ${pickedNotes.join("\n- ")}`
         : "";
 
+      const playlistUri = normalizePlaylistUri(dataset.spotifyPlaylistUri);
       const prompt = `You are a ${dataset.tone} assistant. The user's name is ${targetName}. Identify the main object in this photo and write a single-sentence flirty compliment creatively connecting their name and the object.${notesBlock}`;
 
-      const geminiRes = await fetch(
+      const geminiRequest = fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         {
           method: "POST",
@@ -375,6 +566,11 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
           })
         }
       );
+      const spotifyRequest = triggerSpotifyPlayback(env, playlistUri).catch((error) => {
+        console.error("Spotify playback request failed:", error);
+        return "error";
+      });
+      const [geminiRes, spotifyStatus] = await Promise.all([geminiRequest, spotifyRequest]);
 
       const data = await geminiRes.json();
       if (!geminiRes.ok) {
@@ -385,7 +581,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
       }
 
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || `Looking good, ${targetName}.`;
-      return new Response(JSON.stringify({ text }), {
+      return new Response(JSON.stringify({ text, spotify: spotifyStatus, playlistUri }), {
         headers: { "Content-Type": "application/json" }
       });
     }

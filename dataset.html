@@ -43,7 +43,10 @@
     .add-row input { margin-bottom: 0; }
     .btn { border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
     .btn-primary { background: #0a84ff; color: #fff; width: 100%; }
+    .btn-spotify { background: #1db954; color: #000; width: 100%; margin-bottom: 10px; }
     .btn-add { background: #30d158; color: #000; white-space: nowrap; }
+    .spotify-badge { font-size: 13px; color: #98989d; margin-bottom: 12px; }
+    .spotify-badge.ok { color: #1db954; }
 
     .item-list { display: flex; flex-direction: column; gap: 10px; }
     .list-item { display: flex; gap: 8px; align-items: flex-start; background: #252528; padding: 10px; border-radius: 12px; }
@@ -72,6 +75,14 @@
     <h1>Dataset Editor</h1>
     <a class="back-link" href="/">← Camera</a>
   </header>
+
+  <div class="card">
+    <label>Spotify Background Music</label>
+    <div class="spotify-badge" id="spotifyStatus">Not connected yet</div>
+    <button class="btn btn-spotify" id="connectSpotifyBtn">Connect Spotify Account</button>
+    <label for="playlistUri">Playlist URL or URI</label>
+    <input id="playlistUri" type="text" placeholder="spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ" />
+  </div>
 
   <div class="card">
     <label for="tone">Compliment Vibe / Tone</label>
@@ -103,6 +114,8 @@
     const lockScreen = document.getElementById('lockScreen');
     const pinInput = document.getElementById('pinInput');
     const lockErr = document.getElementById('lockErr');
+    const spotifyStatusEl = document.getElementById('spotifyStatus');
+    const playlistUriEl = document.getElementById('playlistUri');
     const toneEl = document.getElementById('tone');
     const newTopicEl = document.getElementById('newTopic');
     const topicListEl = document.getElementById('topicList');
@@ -110,11 +123,50 @@
     const noteListEl = document.getElementById('noteList');
     const statusEl = document.getElementById('status');
 
+    const DEFAULT_PLAYLIST = "spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ";
     const DEFAULT_TOPICS = ["drinking water", "eating something", "going for a walk"];
 
     let activePin = '';
     let notes = [];
     let checkinTopics = [];
+
+    function normalizePlaylistUri(input) {
+      const value = (input || '').trim();
+      if (!value) return DEFAULT_PLAYLIST;
+      const uriMatch = value.match(/^spotify:playlist:([A-Za-z0-9]+)$/);
+      if (uriMatch) return `spotify:playlist:${uriMatch[1]}`;
+
+      try {
+        const url = new URL(value);
+        const segments = url.pathname.split('/').filter(Boolean);
+        const playlistIndex = segments.indexOf('playlist');
+        const id = playlistIndex >= 0 ? segments[playlistIndex + 1] : '';
+        if (url.protocol === 'https:'
+          && url.hostname === 'open.spotify.com'
+          && typeof id === 'string'
+          && /^[A-Za-z0-9]+$/.test(id)) {
+          return `spotify:playlist:${id}`;
+        }
+      } catch {
+        return '';
+      }
+      return '';
+    }
+
+    async function checkSpotifyStatus() {
+      try {
+        const res = await fetch('/api/spotify/status', {
+          headers: { 'x-editor-pin': activePin }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { connected } = await res.json();
+        spotifyStatusEl.textContent = connected ? 'Connected to Spotify' : 'Not connected yet';
+        spotifyStatusEl.className = connected ? 'spotify-badge ok' : 'spotify-badge';
+      } catch {
+        spotifyStatusEl.textContent = 'Could not check Spotify connection.';
+        spotifyStatusEl.className = 'spotify-badge';
+      }
+    }
 
     function renderTopics() {
       topicListEl.innerHTML = '';
@@ -172,6 +224,7 @@
         }
         const data = await res.json();
         activePin = pin;
+        playlistUriEl.value = normalizePlaylistUri(data.spotifyPlaylistUri);
         toneEl.value = data.tone || '';
         notes = Array.isArray(data.notes) ? data.notes : [];
         checkinTopics = Array.isArray(data.checkinTopics) && data.checkinTopics.length
@@ -180,6 +233,7 @@
         renderTopics();
         renderNotes();
         lockScreen.classList.add('hidden');
+        checkSpotifyStatus();
       } catch (err) {
         lockErr.textContent = 'Error: ' + err.message;
       }
@@ -187,6 +241,24 @@
 
     document.getElementById('unlockBtn').onclick = unlock;
     pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+
+    document.getElementById('connectSpotifyBtn').onclick = async () => {
+      const button = document.getElementById('connectSpotifyBtn');
+      button.disabled = true;
+      spotifyStatusEl.textContent = 'Connecting to Spotify...';
+      try {
+        const res = await fetch('/api/spotify/login', {
+          method: 'POST',
+          headers: { 'x-editor-pin': activePin }
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        window.location.assign(data.authUrl);
+      } catch (err) {
+        spotifyStatusEl.textContent = 'Spotify connection failed: ' + err.message;
+        button.disabled = false;
+      }
+    };
 
     document.getElementById('addTopicBtn').onclick = () => {
       const val = newTopicEl.value.trim();
@@ -209,7 +281,15 @@
     document.getElementById('saveBtn').onclick = async () => {
       statusEl.className = 'status';
       statusEl.textContent = 'Saving...';
+      const normalizedPlaylistUri = normalizePlaylistUri(playlistUriEl.value);
+      if (!normalizedPlaylistUri) {
+        statusEl.className = 'status err';
+        statusEl.textContent = 'Enter a valid Spotify playlist URL or URI.';
+        return;
+      }
+      playlistUriEl.value = normalizedPlaylistUri;
       const payload = {
+        spotifyPlaylistUri: normalizedPlaylistUri,
         tone: toneEl.value.trim(),
         checkinTopics: checkinTopics.map(t => t.trim()).filter(Boolean),
         notes: notes.map(n => n.trim()).filter(Boolean)

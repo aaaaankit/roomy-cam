@@ -1,6 +1,6 @@
 # Roomy Cam
 
-Roomy Cam is a serverless Progressive Web App for iPhone that combines a full-screen camera, Gemini-powered compliments, random care check-ins, and hourly water-reminder notifications. It is served and deployed by Cloudflare Workers.
+Roomy Cam is a serverless Progressive Web App for iPhone that combines a full-screen camera, Gemini-powered compliments, Spotify playlist playback, random care check-ins, and push notifications. It is served and deployed by Cloudflare Workers.
 
 The frontend has no build step or runtime dependencies. Static files are served by the Worker, API requests are handled in `worker.js`, and the Cloudflare KV namespace stores the editable dataset and push subscription.
 
@@ -11,6 +11,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - Front-camera mirroring
 - JPEG image capture resized to 512 pixels wide
 - Gemini-generated, flirty one-sentence object compliments
+- Spotify playlist playback on scans, with a configurable playlist
 - Random care check-ins with configurable topics
 - PIN-protected dataset editor
 - iOS Web Push subscription support
@@ -23,10 +24,11 @@ The frontend has no build step or runtime dependencies. Static files are served 
 1. The camera page captures a 512 px-wide JPEG frame.
 2. The image is sent to `POST /api/compliment`.
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
-4. Gemini's response is returned to the frontend and displayed in the glass card.
-5. The frontend periodically requests a generated check-in from `POST /api/checkin`.
-6. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
-7. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
+4. On each scan, the Worker also asks Spotify to play a random track from the configured playlist.
+5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the page offers a link to wake Spotify.
+6. The frontend periodically requests a generated check-in from `POST /api/checkin`.
+7. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
+8. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
 
 ## Repository Structure
 
@@ -44,6 +46,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - Cloudflare Workers and Worker Assets
 - Cloudflare KV
 - Google Gemini API
+- Spotify Web API and OAuth
 - Web Push API and Web Crypto
 - Web App Manifest
 - iOS Safari PWA support
@@ -53,6 +56,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - A Cloudflare account
 - A Cloudflare Workers deployment with a KV namespace
 - A Google Gemini API key
+- A Spotify Premium account and Spotify Developer app
 - Node.js and npm for Wrangler
 - An iPhone running iOS Safari for push notification testing
 
@@ -89,6 +93,8 @@ npx wrangler secret put TARGET_NAME
 npx wrangler secret put EDITOR_PIN
 npx wrangler secret put VAPID_PUBLIC_KEY
 npx wrangler secret put VAPID_PRIVATE_KEY
+npx wrangler secret put SPOTIFY_CLIENT_ID
+npx wrangler secret put SPOTIFY_CLIENT_SECRET
 ```
 
 Required bindings and values:
@@ -100,10 +106,26 @@ Required bindings and values:
 | `EDITOR_PIN` | PIN used to authenticate the dataset editor |
 | `VAPID_PUBLIC_KEY` | Base64url P-256 public key used by Web Push |
 | `VAPID_PRIVATE_KEY` | Base64url P-256 private key scalar used for VAPID signing |
+| `SPOTIFY_CLIENT_ID` | Spotify Developer app client ID |
+| `SPOTIFY_CLIENT_SECRET` | Spotify Developer app client secret |
 
 Never commit API keys, PINs, private keys, or personal names.
 
 Generate a VAPID key pair with a Web Push VAPID key generator or compatible CLI. Use the generated public key and private-key value for the two Worker secrets. The public key must be a valid P-256 base64url application server key.
+
+### Spotify Developer app
+
+Create a Spotify Developer app with Web API access. Add this exact redirect URI in its settings, replacing the host with the deployed Worker origin:
+
+```text
+https://<your-worker-host>/api/spotify/callback
+```
+
+In Spotify Development Mode, add the account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect the account from `/dataset.html` after unlocking the editor. The authorization flow uses a short-lived, single-use, browser-bound state cookie; the editor PIN is not sent to Spotify.
+
+The connected account needs Spotify Premium and an active Spotify playback device. If a scan cannot find an active device, use the **Tap to Wake Spotify** link. Choose or paste a playlist URL/URI in the dataset editor; the default is `spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ`.
+
+If Spotify Development Mode does not allow playback from the default editorial playlist, copy its tracks into a playlist owned by the connected account and select that playlist instead.
 
 ### 3. Deploy
 
@@ -131,6 +153,8 @@ TARGET_NAME=...
 EDITOR_PIN=...
 VAPID_PUBLIC_KEY=...
 VAPID_PRIVATE_KEY=...
+SPOTIFY_CLIENT_ID=...
+SPOTIFY_CLIENT_SECRET=...
 ```
 
 Keep `.dev.vars` out of source control. Local camera access also requires a secure context; browser support is usually available at `localhost` or a forwarded HTTPS URL.
@@ -151,6 +175,7 @@ Push notifications work as an installed PWA notification flow. They may not be a
 
 The editor is available at `/dataset.html`. It manages:
 
+- **Spotify** - Connects a Spotify account and selects the playlist played when scanning
 - **Tone** - The style supplied to the compliment prompt
 - **Check-In Subjects** - Topics randomly selected for care check-ins
 - **Fine-Tuning Notes** - Personalized rules, facts, or examples randomly sampled during compliment generation
@@ -162,6 +187,7 @@ Default data is used when no dataset or selected field is available:
 ```json
 {
   "tone": "Witty, charming, smooth-talking, playful, no emojis",
+  "spotifyPlaylistUri": "spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ",
   "checkinTopics": ["drinking water", "eating something", "going for a walk"],
   "notes": [
     "Keep compliments to one punchy sentence.",
@@ -181,6 +207,9 @@ Default data is used when no dataset or selected field is available:
 | `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
 | `POST` | `/api/subscribe` | None | Adds a device to the water reminder subscription list |
 | `POST` | `/api/subscribe-compliments` | None | Adds a device to the compliment subscription list |
+| `POST` | `/api/spotify/login` | `x-editor-pin` | Starts Spotify OAuth and returns the authorization URL |
+| `GET` | `/api/spotify/callback` | OAuth state | Completes OAuth and stores the refresh token in KV |
+| `GET` | `/api/spotify/status` | `x-editor-pin` | Checks whether Spotify is connected |
 | `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
 | `GET` | `/api/compliment-reminder` | None | Generates a short, notification-sized compliment |
 
@@ -193,6 +222,7 @@ Any route not matched by the API handlers is served as a static asset by `ASSETS
 - Rotate `EDITOR_PIN`, `GEMINI_API_KEY`, or VAPID keys if they are exposed.
 - The dataset editor is protected by the configured PIN, but it is not a substitute for a full user-authentication system.
 - Dataset and push-subscription JSON is stored in Cloudflare KV.
+- Spotify's OAuth refresh token is stored in Cloudflare KV and is never sent to the browser.
 - Gemini API requests are proxied through the Worker so the browser does not receive the Gemini API key.
 
 ## Cron Behavior

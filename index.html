@@ -34,6 +34,11 @@
       pointer-events: auto;
     }
 
+    .wake-spotify {
+      display: none; text-decoration: none; background: #1db954; color: #000;
+      font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 20px;
+    }
+
     .glass-card {
       width: 100%; max-width: 420px; padding: 18px 20px; border-radius: 22px;
       background: rgba(25, 25, 25, 0.55); border: 1px solid rgba(255, 255, 255, 0.22);
@@ -85,6 +90,7 @@
       <button class="flip-btn" id="flipBtn">Flip Camera</button>
     </div>
     <div class="bottom-area">
+      <a class="wake-spotify" id="wakeSpotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DX8BmpQ9HroVZ" target="_blank" rel="noopener">Tap to Wake Spotify</a>
       <div class="glass-card" id="output">Point at an object and tap Scan.</div>
       <button class="scan-btn" id="scanBtn">SCAN</button>
     </div>
@@ -110,6 +116,7 @@
     const output = document.getElementById('output');
     const scanBtn = document.getElementById('scanBtn');
     const flipBtn = document.getElementById('flipBtn');
+    const wakeSpotifyBtn = document.getElementById('wakeSpotifyBtn');
 
     const popupOverlay = document.getElementById('popupOverlay');
     const popupText = document.getElementById('popupText');
@@ -151,6 +158,7 @@
     scanBtn.onclick = async () => {
       scanBtn.disabled = true;
       output.textContent = 'Looking...';
+      wakeSpotifyBtn.style.display = 'none';
 
       try {
         canvas.width = 512;
@@ -167,6 +175,11 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         output.textContent = data.text;
+        const playlistMatch = (data.playlistUri || '').match(/^spotify:playlist:([A-Za-z0-9]+)$/);
+        if (playlistMatch) {
+          wakeSpotifyBtn.href = `https://open.spotify.com/playlist/${playlistMatch[1]}`;
+        }
+        wakeSpotifyBtn.style.display = data.spotify === 'no_device' ? 'inline-block' : 'none';
       } catch (err) {
         output.textContent = 'Error: ' + err.message;
       } finally {
