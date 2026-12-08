@@ -121,7 +121,7 @@ Create a Spotify Developer app with Web API access. Add this exact redirect URI 
 https://<your-worker-host>/api/spotify/callback
 ```
 
-In Spotify Development Mode, add the account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect the account from `/dataset.html` after unlocking the editor. The authorization flow uses a short-lived, single-use, browser-bound state cookie; the editor PIN is not sent to Spotify.
+In Spotify Development Mode, add the account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect the account from the **Connect Spotify** button on the camera screen; this does not require the dataset editor PIN. Set the playlist in `/dataset.html` after unlocking the editor. OAuth uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie.
 
 The connected account needs Spotify Premium and an active Spotify playback device. If a scan cannot find an active device, use the **Tap to Wake Spotify** link. Choose or paste a playlist URL/URI in the dataset editor; the default is `spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ`.
 
@@ -165,9 +165,10 @@ Keep `.dev.vars` out of source control. Local camera access also requires a secu
 2. Choose **Share** → **Add to Home Screen**.
 3. Open Roomy Cam from the Home Screen for standalone PWA behavior.
 4. Allow camera access.
-5. Tap **Water Alerts** and allow notification permission.
-6. Open `/dataset.html` and enter `EDITOR_PIN` to customize the dataset.
-7. Enable **Compliments** separately for random compliment notifications.
+5. Tap **Connect Spotify** and authorize the account in Spotify.
+6. Tap **Alerts** and allow notification permission.
+7. Open `/dataset.html` and enter `EDITOR_PIN` to customize the playlist and dataset.
+8. Enable **Compliments** separately for random compliment notifications.
 
 Push notifications work as an installed PWA notification flow. They may not be available in ordinary Safari tabs or unsupported iOS environments.
 
@@ -175,7 +176,7 @@ Push notifications work as an installed PWA notification flow. They may not be a
 
 The editor is available at `/dataset.html`. It manages:
 
-- **Spotify** - Connects a Spotify account and selects the playlist played when scanning
+- **Spotify** - Sets the playlist played when scanning; connect the account using **Connect Spotify** on the camera screen
 - **Tone** - The style supplied to the compliment prompt
 - **Check-In Subjects** - Topics randomly selected for care check-ins
 - **Fine-Tuning Notes** - Personalized rules, facts, or examples randomly sampled during compliment generation
@@ -207,9 +208,9 @@ Default data is used when no dataset or selected field is available:
 | `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
 | `POST` | `/api/subscribe` | None | Adds a device to the water reminder subscription list |
 | `POST` | `/api/subscribe-compliments` | None | Adds a device to the compliment subscription list |
-| `POST` | `/api/spotify/login` | `x-editor-pin` | Starts Spotify OAuth and returns the authorization URL |
+| `GET` | `/api/spotify/login` | None | Starts Spotify OAuth and redirects to Spotify |
 | `GET` | `/api/spotify/callback` | OAuth state | Completes OAuth and stores the refresh token in KV |
-| `GET` | `/api/spotify/status` | `x-editor-pin` | Checks whether Spotify is connected |
+| `GET` | `/api/spotify/status` | None | Checks whether Spotify is connected |
 | `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
 | `GET` | `/api/compliment-reminder` | None | Generates a short, notification-sized compliment |
 

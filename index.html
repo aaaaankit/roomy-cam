@@ -20,13 +20,14 @@
       padding: 56px 20px 44px; pointer-events: none;
     }
 
-    .top-bar { display: flex; justify-content: flex-end; pointer-events: auto; }
+    .top-bar { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
     .flip-btn {
       background: rgba(25, 25, 25, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      padding: 10px 16px; border-radius: 22px; font-size: 14px; font-weight: 600;
+      padding: 9px 10px; border-radius: 22px; font-size: 12px; font-weight: 600;
       cursor: pointer;
     }
+    .flip-btn.connected { border-color: rgba(29, 185, 84, 0.7); color: #1db954; }
     .flip-btn:disabled { opacity: 0.4; }
 
     .bottom-area {
@@ -85,9 +86,10 @@
 
   <div class="ui-layer">
     <div class="top-bar">
-      <button class="flip-btn" id="notifyBtn">Water Alerts</button>
+      <button class="flip-btn" id="spotifyBtn">Connect Spotify</button>
+      <button class="flip-btn" id="notifyBtn">Alerts</button>
       <button class="flip-btn" id="complimentNotifyBtn">Compliments</button>
-      <button class="flip-btn" id="flipBtn">Flip Camera</button>
+      <button class="flip-btn" id="flipBtn">Flip</button>
     </div>
     <div class="bottom-area">
       <a class="wake-spotify" id="wakeSpotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DX8BmpQ9HroVZ" target="_blank" rel="noopener">Tap to Wake Spotify</a>
@@ -116,6 +118,7 @@
     const output = document.getElementById('output');
     const scanBtn = document.getElementById('scanBtn');
     const flipBtn = document.getElementById('flipBtn');
+    const spotifyBtn = document.getElementById('spotifyBtn');
     const wakeSpotifyBtn = document.getElementById('wakeSpotifyBtn');
 
     const popupOverlay = document.getElementById('popupOverlay');
@@ -127,6 +130,36 @@
     let currentStream = null;
     let currentCheckin = null;
     let checkinTimer = null;
+
+    async function refreshSpotifyState() {
+      try {
+        const res = await fetch('/api/spotify/status');
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { connected } = await res.json();
+        spotifyBtn.textContent = connected ? 'Spotify ✓' : 'Connect Spotify';
+        spotifyBtn.classList.toggle('connected', connected);
+      } catch (err) {
+        console.error('Spotify connection status failed:', err);
+      }
+    }
+
+    spotifyBtn.onclick = () => {
+      window.location.href = '/api/spotify/login';
+    };
+
+    const spotifyCallback = new URLSearchParams(window.location.search).get('spotify');
+    if (spotifyCallback === 'connected') {
+      output.textContent = 'Spotify connected! Tap Scan to play music.';
+      window.history.replaceState({}, '', '/');
+    } else if (spotifyCallback === 'denied') {
+      output.textContent = 'Spotify connection was cancelled.';
+      window.history.replaceState({}, '', '/');
+    }
+
+    refreshSpotifyState();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') refreshSpotifyState();
+    });
 
     // --- Camera Controls ---
     async function startCamera(facingMode) {
@@ -276,7 +309,8 @@
           body: JSON.stringify(sub)
         });
 
-        notifyBtn.textContent = 'Water On';
+        notifyBtn.textContent = 'Alerts ✓';
+        notifyBtn.classList.add('connected');
         output.textContent = 'Hourly water reminders are active!';
       } catch (err) {
         output.textContent = 'Alert error: ' + err.message;
@@ -312,7 +346,8 @@
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-        complimentNotifyBtn.textContent = 'Compliments On';
+        complimentNotifyBtn.textContent = 'Compliments ✓';
+        complimentNotifyBtn.classList.add('connected');
         output.textContent = 'Random compliment notifications are active!';
       } catch (err) {
         output.textContent = 'Compliment alert error: ' + err.message;

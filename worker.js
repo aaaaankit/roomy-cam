@@ -46,18 +46,6 @@ function normalizePlaylistUri(value) {
   return DEFAULT_PLAYLIST_URI;
 }
 
-function createSpotifyOAuthState() {
-  return bytesToB64u(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-function clearSpotifyOAuthCookie(response) {
-  response.headers.append(
-    "Set-Cookie",
-    "spotify_oauth_state=; Max-Age=0; Path=/api/spotify/callback; Secure; HttpOnly; SameSite=Lax"
-  );
-  return response;
-}
-
 async function triggerSpotifyPlayback(env, playlistUri) {
   if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
     return "not_configured";
@@ -240,22 +228,18 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (url.pathname === "/api/spotify/login" && request.method === "POST") {
-      const pin = request.headers.get("x-editor-pin");
-      if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
-        return new Response(JSON.stringify({ error: "Invalid PIN" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" }
-        });
-      }
+    if (url.pathname === "/api/spotify/login" && request.method === "GET") {
       if (!env.DATASET_KV || !env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) {
-        return new Response(JSON.stringify({ error: "Spotify is not configured" }), {
+        return new Response("Spotify is not configured. Set its Worker secrets first.", {
           status: 503,
-          headers: { "Content-Type": "application/json" }
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
         });
       }
 
-      const state = createSpotifyOAuthState();
+      const state = crypto.randomUUID();
+      await env.DATASET_KV.put(`oauth_state:${state}`, "1", {
+        expirationTtl: 600
+      });
       const redirectUri = `${url.origin}/api/spotify/callback`;
       const authUrl = new URL("https://accounts.spotify.com/authorize");
       authUrl.searchParams.set("client_id", env.SPOTIFY_CLIENT_ID);
@@ -266,13 +250,12 @@ export default {
         "user-modify-playback-state user-read-playback-state"
       );
       authUrl.searchParams.set("state", state);
-      return new Response(JSON.stringify({ authUrl: authUrl.toString() }), {
-        headers: {
-          "Content-Type": "application/json",
-          "Cache-Control": "no-store",
-          "Set-Cookie": `spotify_oauth_state=${state}; Max-Age=600; Path=/api/spotify/callback; Secure; HttpOnly; SameSite=Lax`
-        }
-      });
+      const headers = new Headers({ Location: authUrl.toString() });
+      headers.set(
+        "Set-Cookie",
+        `spotify_oauth_state=${state}; Max-Age=600; Path=/api/spotify/callback; Secure; HttpOnly; SameSite=Lax`
+      );
+      return new Response(null, { status: 302, headers });
     }
 
     if (url.pathname === "/api/spotify/callback" && request.method === "GET") {
@@ -286,20 +269,25 @@ export default {
         .map((cookie) => cookie.trim())
         .find((cookie) => cookie.startsWith("spotify_oauth_state="))
         ?.slice("spotify_oauth_state=".length);
-      if (!state || !/^[A-Za-z0-9_-]{43}$/.test(state) || stateCookie !== state) {
-        return new Response("Invalid Spotify authorization state", { status: 401 });
+      const validState = state
+        && stateCookie === state
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(state)
+        ? await env.DATASET_KV.get(`oauth_state:${state}`)
+        : null;
+      if (!validState) {
+        return new Response(
+          "Invalid or expired Spotify login session. Go back and try again.",
+          { status: 401 }
+        );
       }
+      await env.DATASET_KV.delete(`oauth_state:${state}`);
 
       if (url.searchParams.has("error")) {
-        return clearSpotifyOAuthCookie(
-          Response.redirect(`${url.origin}/dataset.html?spotify=denied`, 302)
-        );
+        return Response.redirect(`${url.origin}/?spotify=denied`, 302);
       }
       const code = url.searchParams.get("code");
       if (!code) {
-        return clearSpotifyOAuthCookie(
-          new Response("Missing Spotify authorization code", { status: 400 })
-        );
+        return new Response("Missing Spotify authorization code", { status: 400 });
       }
 
       const redirectUri = `${url.origin}/api/spotify/callback`;
@@ -317,25 +305,14 @@ export default {
       });
       const tokenData = await tokenRes.json();
       if (!tokenRes.ok || !tokenData.refresh_token) {
-        return clearSpotifyOAuthCookie(
-          new Response("Spotify authorization failed", { status: 400 })
-        );
+        return new Response("Spotify authorization failed", { status: 400 });
       }
 
       await env.DATASET_KV.put("spotify_refresh_token", tokenData.refresh_token);
-      return clearSpotifyOAuthCookie(
-        Response.redirect(`${url.origin}/dataset.html?spotify=connected`, 302)
-      );
+      return Response.redirect(`${url.origin}/?spotify=connected`, 302);
     }
 
     if (url.pathname === "/api/spotify/status" && request.method === "GET") {
-      const pin = request.headers.get("x-editor-pin");
-      if (!env.EDITOR_PIN || pin !== env.EDITOR_PIN) {
-        return new Response(JSON.stringify({ error: "Invalid PIN" }), {
-          status: 401,
-          headers: { "Content-Type": "application/json" }
-        });
-      }
       const token = env.DATASET_KV
         ? await env.DATASET_KV.get("spotify_refresh_token")
         : null;
