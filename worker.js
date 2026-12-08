@@ -2,7 +2,7 @@ const DEFAULT_DATASET = {
   tone: "Witty, charming, smooth-talking, playful, with emojis",
   notes: [
     "Keep compliments to one punchy sentence.",
-    "Creatively connect the scanned object to their personality or looks."
+    "Creatively connect the scanned object to their personality or looks.",
     "If a person in detected, assume its the person itself and compliment their looks rather than object."
   ]
 };
