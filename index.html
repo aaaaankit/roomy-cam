@@ -47,6 +47,30 @@
       color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
     }
     .scan-btn:disabled { opacity: 0.4; }
+
+    /* Centered Check-In Pop-up */
+    .popup-overlay {
+      position: fixed; inset: 0; z-index: 20;
+      background: rgba(0, 0, 0, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 24px;
+    }
+    .popup-overlay.open { display: flex; }
+
+    .popup-card {
+      width: 100%; max-width: 340px; padding: 24px 20px; border-radius: 24px;
+      background: rgba(28, 28, 30, 0.85); border: 1px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      text-align: center; display: flex; flex-direction: column; gap: 18px;
+    }
+    .popup-text { font-size: 17px; line-height: 1.45; font-weight: 500; }
+    .popup-actions { display: flex; gap: 10px; }
+    .popup-btn {
+      flex: 1; padding: 12px 14px; border-radius: 14px; border: none;
+      font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .btn-yes { background: #30d158; color: #000; }
+    .btn-no { background: rgba(255, 69, 58, 0.22); color: #ff6961; border: 1px solid rgba(255, 69, 58, 0.4); }
+    .btn-ok { background: #0a84ff; color: #fff; width: 100%; }
   </style>
 </head>
 <body>
@@ -58,8 +82,22 @@
       <button class="flip-btn" id="flipBtn">Flip Camera</button>
     </div>
     <div class="bottom-area">
-      <div class="glass-card" id="output">Point at yourself or an object and tap Scan, Flip the camera as you want.</div>
+      <div class="glass-card" id="output">Point at an object and tap Scan.</div>
       <button class="scan-btn" id="scanBtn">SCAN</button>
+    </div>
+  </div>
+
+  <!-- Random Check-In Pop-up -->
+  <div class="popup-overlay" id="popupOverlay">
+    <div class="popup-card">
+      <div class="popup-text" id="popupText"></div>
+      <div class="popup-actions" id="yesNoActions">
+        <button class="popup-btn btn-yes" id="yesBtn">Yes</button>
+        <button class="popup-btn btn-no" id="noBtn">No</button>
+      </div>
+      <div class="popup-actions" id="okActions" style="display: none;">
+        <button class="popup-btn btn-ok" id="okBtn">Okay</button>
+      </div>
     </div>
   </div>
 
@@ -70,17 +108,22 @@
     const scanBtn = document.getElementById('scanBtn');
     const flipBtn = document.getElementById('flipBtn');
 
-    let currentFacingMode = 'environment'; // 'environment' = rear, 'user' = front
-    let currentStream = null;
+    const popupOverlay = document.getElementById('popupOverlay');
+    const popupText = document.getElementById('popupText');
+    const yesNoActions = document.getElementById('yesNoActions');
+    const okActions = document.getElementById('okActions');
 
+    let currentFacingMode = 'environment';
+    let currentStream = null;
+    let currentCheckin = null;
+    let checkinTimer = null;
+
+    // --- Camera Controls ---
     async function startCamera(facingMode) {
       flipBtn.disabled = true;
-
-      // Stop active tracks before switching (prevents iOS Safari freeze)
       if (currentStream) {
         currentStream.getTracks().forEach(track => track.stop());
       }
-
       try {
         currentStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: facingMode } },
@@ -97,12 +140,11 @@
     }
 
     flipBtn.onclick = () => {
-      const nextMode = currentFacingMode === 'environment' ? 'user' : 'environment';
-      startCamera(nextMode);
+      startCamera(currentFacingMode === 'environment' ? 'user' : 'environment');
     };
-
     startCamera(currentFacingMode);
 
+    // --- Scan & Compliment ---
     scanBtn.onclick = async () => {
       scanBtn.disabled = true;
       output.textContent = 'Looking...';
@@ -121,7 +163,6 @@
 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-
         output.textContent = data.text;
       } catch (err) {
         output.textContent = 'Error: ' + err.message;
@@ -129,6 +170,55 @@
         scanBtn.disabled = false;
       }
     };
+
+    // --- Random Care Check-In Pop-ups ---
+    const MIN_DELAY_MS = 45000;  // 45 seconds
+    const MAX_DELAY_MS = 120000; // 2 minutes
+
+    function scheduleNextCheckin() {
+      clearTimeout(checkinTimer);
+      const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+      checkinTimer = setTimeout(triggerCheckin, delay);
+    }
+
+    async function triggerCheckin() {
+      if (popupOverlay.classList.contains('open')) return;
+
+      try {
+        const res = await fetch('/api/checkin', { method: 'POST' });
+        if (!res.ok) throw new Error();
+        currentCheckin = await res.json();
+
+        popupText.textContent = currentCheckin.question;
+        yesNoActions.style.display = 'flex';
+        okActions.style.display = 'none';
+        popupOverlay.classList.add('open');
+      } catch {
+        scheduleNextCheckin();
+      }
+    }
+
+    function showFollowup(replyText) {
+      popupText.textContent = replyText;
+      yesNoActions.style.display = 'none';
+      okActions.style.display = 'flex';
+    }
+
+    document.getElementById('yesBtn').onclick = () => {
+      if (currentCheckin) showFollowup(currentCheckin.yesReply);
+    };
+
+    document.getElementById('noBtn').onclick = () => {
+      if (currentCheckin) showFollowup(currentCheckin.noReply);
+    };
+
+    document.getElementById('okBtn').onclick = () => {
+      popupOverlay.classList.remove('open');
+      currentCheckin = null;
+      scheduleNextCheckin();
+    };
+
+    scheduleNextCheckin();
   </script>
 </body>
 </html>
