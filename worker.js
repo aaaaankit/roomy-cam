@@ -1,5 +1,6 @@
 const DEFAULT_DATASET = {
   tone: "Witty, charming, smooth-talking, playful, no emojis",
+  checkinTopics: ["drinking water", "eating something", "going for a walk"],
   notes: [
     "Keep compliments to one punchy sentence.",
     "Creatively connect the scanned object to their personality or looks."
@@ -44,7 +45,11 @@ export default {
 
     // 2. Random Care Check-In API (water, food, walk)
     if (url.pathname === "/api/checkin" && request.method === "POST") {
-      const topics = ["drinking water", "eating something", "going for a walk"];
+      const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
+      const dataset = saved ? JSON.parse(saved) : DEFAULT_DATASET;
+      const topics = Array.isArray(dataset.checkinTopics) && dataset.checkinTopics.length
+        ? dataset.checkinTopics
+        : DEFAULT_DATASET.checkinTopics;
       const topic = topics[Math.floor(Math.random() * topics.length)];
       const targetName = env.TARGET_NAME || "babe";
 
