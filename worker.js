@@ -20,6 +20,15 @@ function bytesToB64u(bytes) {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+const MIN_COMPLIMENT_INTERVAL_MS = 60 * 60 * 1000;
+const MAX_COMPLIMENT_INTERVAL_MS = 4 * 60 * 60 * 1000;
+
+function nextComplimentTime(from = Date.now()) {
+  const interval = MIN_COMPLIMENT_INTERVAL_MS
+    + Math.random() * (MAX_COMPLIMENT_INTERVAL_MS - MIN_COMPLIMENT_INTERVAL_MS);
+  return String(Math.ceil(from + interval));
+}
+
 async function sendWebPush(subscription, env) {
   const pubBytes = b64uToBytes(env.VAPID_PUBLIC_KEY);
   const jwk = {
@@ -60,9 +69,28 @@ async function sendWebPush(subscription, env) {
 }
 
 export default {
-  // Runs every hour via Cloudflare Cron Trigger
+  // Hourly water reminders and randomized compliment reminders use separate subscriptions.
   async scheduled(event, env) {
     if (!env.DATASET_KV || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
+
+    if (event.cron === "*/15 * * * *") {
+      const savedSub = await env.DATASET_KV.get("compliment_push_sub");
+      if (!savedSub) return;
+
+      const nextAtValue = await env.DATASET_KV.get("next_compliment_at");
+      const nextAt = Number(nextAtValue);
+      if (!nextAtValue || !Number.isFinite(nextAt)) {
+        await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
+        return;
+      }
+
+      if (Date.now() >= nextAt) {
+        await sendWebPush(JSON.parse(savedSub), env);
+        await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
+      }
+      return;
+    }
+
     const savedSub = await env.DATASET_KV.get("push_sub");
     if (!savedSub) return;
     await sendWebPush(JSON.parse(savedSub), env);
@@ -82,6 +110,18 @@ export default {
     if (url.pathname === "/api/subscribe" && request.method === "POST") {
       const sub = await request.text();
       await env.DATASET_KV.put("push_sub", sub);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/subscribe-compliments" && request.method === "POST") {
+      const sub = await request.text();
+      await env.DATASET_KV.put("compliment_push_sub", sub);
+      const nextAt = await env.DATASET_KV.get("next_compliment_at");
+      if (!nextAt || !Number.isFinite(Number(nextAt))) {
+        await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
+      }
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json" }
       });
@@ -107,6 +147,38 @@ export default {
       const data = await geminiRes.json();
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
         || `Hey ${targetName}, go grab a glass of water for me.`;
+      return new Response(JSON.stringify({ text }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/compliment-reminder" && request.method === "GET") {
+      const targetName = env.TARGET_NAME || "babe";
+      const prompt = `Write one sweet, playful compliment addressed to ${targetName} for a phone notification. Use fewer than 8 words and 50 characters. No emojis. Return only the compliment.`;
+      const geminiRes = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { maxOutputTokens: 30 }
+          })
+        }
+      );
+
+      const data = await geminiRes.json();
+      let text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+        || `You're lovely, ${targetName}.`;
+      const characters = Array.from(text);
+      if (characters.length > 50) {
+        const shortened = characters.slice(0, 49).join("");
+        const lastSpace = shortened.lastIndexOf(" ");
+        text = `${lastSpace > 0 ? shortened.slice(0, lastSpace) : shortened}…`;
+      }
       return new Response(JSON.stringify({ text }), {
         headers: { "Content-Type": "application/json" }
       });

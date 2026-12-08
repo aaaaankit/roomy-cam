@@ -15,6 +15,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - PIN-protected dataset editor
 - iOS Web Push subscription support
 - Hourly Cloudflare Cron Trigger notifications
+- Separate randomized compliment notifications, sent at least one hour apart
 - Zero-dependency service worker and VAPID JWT implementation
 
 ## How It Works
@@ -24,7 +25,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
 4. Gemini's response is returned to the frontend and displayed in the glass card.
 5. The frontend periodically requests a generated check-in from `POST /api/checkin`.
-6. The user can enable hourly alerts. The subscription is stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
+6. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
 7. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
 
 ## Repository Structure
@@ -33,6 +34,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - `dataset.html` - PIN-protected editor for the compliment tone and care dataset
 - `worker.js` - API routes, Gemini integration, KV storage, VAPID signing, and scheduled push handler
 - `sw.js` - Push and notification-click service worker
+- `compliments/sw.js` - Separate service worker for compliment notifications
 - `manifest.json` - PWA manifest for standalone iOS mode
 - `wrangler.jsonc` - Worker, asset, KV, and cron configuration
 
@@ -139,8 +141,9 @@ Keep `.dev.vars` out of source control. Local camera access also requires a secu
 2. Choose **Share** → **Add to Home Screen**.
 3. Open Roomy Cam from the Home Screen for standalone PWA behavior.
 4. Allow camera access.
-5. Tap **Enable Alerts** and allow notification permission.
+5. Tap **Water Alerts** and allow notification permission.
 6. Open `/dataset.html` and enter `EDITOR_PIN` to customize the dataset.
+7. Enable **Compliments** separately for random compliment notifications.
 
 Push notifications work as an installed PWA notification flow. They may not be available in ordinary Safari tabs or unsupported iOS environments.
 
@@ -177,7 +180,9 @@ Default data is used when no dataset or selected field is available:
 | `POST` | `/api/dataset` | `x-editor-pin` | Replaces the current dataset |
 | `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
 | `POST` | `/api/subscribe` | None | Stores the iPhone push subscription |
+| `POST` | `/api/subscribe-compliments` | None | Stores the separate compliment push subscription |
 | `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
+| `GET` | `/api/compliment-reminder` | None | Generates a short, notification-sized compliment |
 
 Any route not matched by the API handlers is served as a static asset by `ASSETS`.
 
@@ -192,10 +197,16 @@ Any route not matched by the API handlers is served as a static asset by `ASSETS
 
 ## Cron Behavior
 
-The scheduled handler runs at the start of every hour:
+Water reminders run at the start of every hour:
 
 ```text
 0 * * * *
 ```
 
-It loads `push_sub` from KV and sends a push ping to the saved endpoint. The service worker receives the ping and calls `/api/water-reminder` to obtain fresh notification text.
+The separate compliment schedule is checked every 15 minutes:
+
+```text
+*/15 * * * *
+```
+
+Compliment reminders are scheduled at random intervals between one and four hours and use their own push subscription and service-worker scope. The service worker calls `/api/compliment-reminder` for concise notification text.
