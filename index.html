@@ -20,7 +20,7 @@
       padding: 56px 20px 44px; pointer-events: none;
     }
 
-    .top-bar { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+    .top-bar { display: flex; justify-content: space-between; gap: 6px; pointer-events: auto; }
     .flip-btn {
       background: rgba(25, 25, 25, 0.55); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
@@ -30,6 +30,58 @@
     .flip-btn.connected { border-color: rgba(29, 185, 84, 0.7); color: #1db954; }
     .flip-btn:disabled { opacity: 0.4; }
 
+    .menu-backdrop {
+      position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, 0.55);
+      opacity: 0; visibility: hidden; transition: opacity 180ms ease, visibility 180ms ease;
+    }
+    .menu-backdrop.open { opacity: 1; visibility: visible; }
+    .settings-drawer {
+      position: fixed; inset: 0 auto 0 0; z-index: 30; width: min(88vw, 360px);
+      padding: calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 22px);
+      overflow-y: auto; background: rgba(24, 24, 26, 0.97);
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      transform: translateX(-102%); transition: transform 200ms ease;
+      pointer-events: auto;
+    }
+    .settings-drawer.open { transform: translateX(0); }
+    .drawer-header, .api-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .drawer-header h2 { font-size: 21px; }
+    .menu-section { margin-top: 30px; }
+    .menu-section h3 {
+      margin-bottom: 12px; color: rgba(255, 255, 255, 0.62);
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em;
+    }
+    .notification-row, .api-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 15px 0; border-top: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .notification-copy, .api-copy { display: flex; flex-direction: column; gap: 4px; }
+    .notification-copy strong, .api-copy strong { font-size: 15px; }
+    .notification-copy small, .api-copy small { color: rgba(255, 255, 255, 0.62); font-size: 12px; line-height: 1.4; }
+    .notification-toggle {
+      appearance: none; -webkit-appearance: none; position: relative; flex: 0 0 50px;
+      width: 50px; height: 30px; border: 0; border-radius: 20px;
+      background: rgba(120, 120, 128, 0.55); transition: background 160ms ease; cursor: pointer;
+    }
+    .notification-toggle::before {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px;
+      border-radius: 50%; background: #fff; transition: transform 160ms ease;
+    }
+    .notification-toggle:checked { background: #30d158; }
+    .notification-toggle:checked::before { transform: translateX(20px); }
+    .notification-toggle:disabled { opacity: 0.5; cursor: wait; }
+    .notification-toggle:focus-visible, .menu-action:focus-visible, .menu-close:focus-visible {
+      outline: 2px solid #fff; outline-offset: 3px;
+    }
+    .menu-action, .menu-close {
+      border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 18px;
+      padding: 9px 13px; color: #fff; background: rgba(255, 255, 255, 0.08);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .menu-action.danger { color: #ff6961; }
+    [hidden] { display: none !important; }
+
     .bottom-area {
       display: flex; flex-direction: column; align-items: center; gap: 16px;
       pointer-events: auto;
@@ -37,7 +89,7 @@
 
     .wake-spotify {
       display: none; text-decoration: none; background: #1db954; color: #000;
-      font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 20px;
+      align-self: flex-start; font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 20px;
     }
 
     .glass-card {
@@ -86,17 +138,55 @@
 
   <div class="ui-layer">
     <div class="top-bar">
-      <button class="flip-btn" id="spotifyBtn">Connect Spotify</button>
-      <button class="flip-btn" id="notifyBtn">Alerts</button>
-      <button class="flip-btn" id="complimentNotifyBtn">Compliments</button>
+      <button class="flip-btn" id="menuBtn" aria-label="Open menu" aria-controls="settingsDrawer" aria-expanded="false">Menu</button>
       <button class="flip-btn" id="flipBtn">Flip</button>
     </div>
     <div class="bottom-area">
-      <a class="wake-spotify" id="wakeSpotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DX8BmpQ9HroVZ" target="_blank" rel="noopener">Tap to Wake Spotify</a>
       <div class="glass-card" id="output">Point at an object and tap Scan.</div>
       <button class="scan-btn" id="scanBtn">SCAN</button>
     </div>
   </div>
+
+  <div class="menu-backdrop" id="menuBackdrop"></div>
+  <aside class="settings-drawer" id="settingsDrawer" aria-label="Settings menu" aria-hidden="true" inert>
+    <div class="drawer-header">
+      <h2>Settings</h2>
+      <button class="menu-close" id="menuCloseBtn" aria-label="Close menu">Close</button>
+    </div>
+
+    <section class="menu-section" aria-labelledby="notificationsHeading">
+      <h3 id="notificationsHeading">Notifications</h3>
+      <label class="notification-row" for="waterToggle">
+        <span class="notification-copy">
+          <strong>Water reminders</strong>
+          <small>Hourly reminders to drink water</small>
+        </span>
+        <input class="notification-toggle" id="waterToggle" type="checkbox" role="switch" aria-label="Water reminders">
+      </label>
+      <label class="notification-row" for="complimentToggle">
+        <span class="notification-copy">
+          <strong>Compliments</strong>
+          <small>Random, short compliments</small>
+        </span>
+        <input class="notification-toggle" id="complimentToggle" type="checkbox" role="switch" aria-label="Compliment notifications">
+      </label>
+    </section>
+
+    <section class="menu-section" aria-labelledby="apiHeading">
+      <h3 id="apiHeading">API</h3>
+      <div class="api-card">
+        <div class="api-copy">
+          <strong>Spotify</strong>
+          <small id="spotifyState" aria-live="polite">Checking connection…</small>
+        </div>
+        <div class="api-actions">
+          <button class="menu-action" id="spotifyBtn" hidden>Connect</button>
+          <button class="menu-action danger" id="spotifyLogoutBtn" hidden>Log out</button>
+        </div>
+      </div>
+      <a class="wake-spotify" id="wakeSpotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DX8BmpQ9HroVZ" target="_blank" rel="noopener">Tap to Wake Spotify</a>
+    </section>
+  </aside>
 
   <!-- Random Check-In Pop-up -->
   <div class="popup-overlay" id="popupOverlay">
@@ -118,7 +208,13 @@
     const output = document.getElementById('output');
     const scanBtn = document.getElementById('scanBtn');
     const flipBtn = document.getElementById('flipBtn');
+    const menuBtn = document.getElementById('menuBtn');
+    const menuCloseBtn = document.getElementById('menuCloseBtn');
+    const menuBackdrop = document.getElementById('menuBackdrop');
+    const settingsDrawer = document.getElementById('settingsDrawer');
     const spotifyBtn = document.getElementById('spotifyBtn');
+    const spotifyLogoutBtn = document.getElementById('spotifyLogoutBtn');
+    const spotifyState = document.getElementById('spotifyState');
     const wakeSpotifyBtn = document.getElementById('wakeSpotifyBtn');
 
     function getDeviceId() {
@@ -133,6 +229,25 @@
     }
 
     const deviceId = getDeviceId();
+
+    function setMenuOpen(open) {
+      menuBtn.setAttribute('aria-expanded', String(open));
+      settingsDrawer.setAttribute('aria-hidden', String(!open));
+      settingsDrawer.inert = !open;
+      settingsDrawer.classList.toggle('open', open);
+      menuBackdrop.classList.toggle('open', open);
+      if (open) menuCloseBtn.focus();
+      else menuBtn.focus();
+    }
+
+    menuBtn.onclick = () => setMenuOpen(true);
+    menuCloseBtn.onclick = () => setMenuOpen(false);
+    menuBackdrop.onclick = () => setMenuOpen(false);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && settingsDrawer.classList.contains('open')) {
+        setMenuOpen(false);
+      }
+    });
 
     const popupOverlay = document.getElementById('popupOverlay');
     const popupText = document.getElementById('popupText');
@@ -149,15 +264,41 @@
         const res = await fetch(`/api/spotify/status?deviceId=${encodeURIComponent(deviceId)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const { connected } = await res.json();
-        spotifyBtn.textContent = connected ? 'Spotify ✓' : 'Connect Spotify';
-        spotifyBtn.classList.toggle('connected', connected);
+        spotifyState.textContent = connected ? 'Connected' : 'Not connected';
+        spotifyBtn.hidden = connected;
+        spotifyLogoutBtn.hidden = !connected;
       } catch (err) {
         console.error('Spotify connection status failed:', err);
+        spotifyState.textContent = 'Connection status unavailable';
+        spotifyBtn.hidden = false;
+        spotifyLogoutBtn.hidden = true;
       }
     }
 
     spotifyBtn.onclick = () => {
+      setMenuOpen(false);
       window.location.href = `/api/spotify/login?deviceId=${encodeURIComponent(deviceId)}`;
+    };
+
+    spotifyLogoutBtn.onclick = async () => {
+      spotifyLogoutBtn.disabled = true;
+      try {
+        const res = await fetch('/api/spotify/logout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ deviceId })
+        });
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        await refreshSpotifyState();
+        output.textContent = 'Spotify disconnected from this device.';
+      } catch (err) {
+        output.textContent = 'Spotify logout error: ' + err.message;
+      } finally {
+        spotifyLogoutBtn.disabled = false;
+      }
     };
 
     const spotifyCallback = new URLSearchParams(window.location.search).get('spotify');
@@ -282,9 +423,26 @@
 
     scheduleNextCheckin();
 
-    // --- Hourly iOS Push Notifications ---
-    const notifyBtn = document.getElementById('notifyBtn');
-    const complimentNotifyBtn = document.getElementById('complimentNotifyBtn');
+    const notificationSettings = {
+      water: {
+        toggle: document.getElementById('waterToggle'),
+        storageKey: 'roomy_water_notifications_enabled',
+        scope: '/',
+        worker: '/sw.js',
+        subscribePath: '/api/subscribe',
+        unsubscribePath: '/api/unsubscribe',
+        label: 'Water reminders'
+      },
+      compliments: {
+        toggle: document.getElementById('complimentToggle'),
+        storageKey: 'roomy_compliment_notifications_enabled',
+        scope: '/compliments/',
+        worker: '/compliments/sw.js',
+        subscribePath: '/api/subscribe-compliments',
+        unsubscribePath: '/api/unsubscribe-compliments',
+        label: 'Compliment notifications'
+      }
+    };
 
     function urlBase64ToUint8Array(base64String) {
       const pad = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -292,80 +450,137 @@
       return Uint8Array.from(raw, c => c.charCodeAt(0));
     }
 
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js');
+    async function getPushRegistration(type, create) {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+      const config = notificationSettings[type];
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      const expectedScope = new URL(config.scope, location.origin).href;
+      const existing = registrations.find((registration) => registration.scope === expectedScope);
+      if (existing || !create) return existing || null;
+      return config.scope === '/'
+        ? navigator.serviceWorker.register(config.worker)
+        : navigator.serviceWorker.register(config.worker, { scope: config.scope });
     }
 
-    notifyBtn.onclick = async () => {
-      if (!('PushManager' in window)) {
-        output.textContent = 'Add this site to your iPhone Home Screen first, then open it from there to enable alerts.';
+    async function postSubscription(path, payload) {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    async function setNotificationEnabled(type, enabled) {
+      const config = notificationSettings[type];
+      const toggle = config.toggle;
+      toggle.disabled = true;
+
+      try {
+        if (enabled) {
+          if (!('PushManager' in window) || !('Notification' in window)) {
+            throw new Error('Push notifications are not supported in this browser.');
+          }
+          let permission = Notification.permission;
+          if (permission === 'default') permission = await Notification.requestPermission();
+          if (permission !== 'granted') throw new Error('Notification permission was not granted.');
+
+          const registration = await getPushRegistration(type, true);
+          if (!registration) throw new Error('Service workers are not supported in this browser.');
+          let subscription = await registration.pushManager.getSubscription();
+          if (!subscription) {
+            const keyResponse = await fetch('/api/vapid-public-key');
+            if (!keyResponse.ok) throw new Error(`HTTP ${keyResponse.status}`);
+            const { publicKey } = await keyResponse.json();
+            if (!publicKey) throw new Error('Push notifications are not configured.');
+            subscription = await registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+          }
+
+          await postSubscription(config.subscribePath, subscription);
+          localStorage.setItem(config.storageKey, 'true');
+          toggle.checked = true;
+          output.textContent = `${config.label} are on.`;
+        } else {
+          const registration = await getPushRegistration(type, false);
+          const subscription = registration
+            ? await registration.pushManager.getSubscription()
+            : null;
+          if (subscription) {
+            await postSubscription(config.unsubscribePath, { endpoint: subscription.endpoint });
+            localStorage.setItem(config.storageKey, 'false');
+            toggle.checked = false;
+            await subscription.unsubscribe();
+          } else {
+            localStorage.setItem(config.storageKey, 'false');
+            toggle.checked = false;
+          }
+          output.textContent = `${config.label} are off.`;
+        }
+      } catch (err) {
+        toggle.checked = localStorage.getItem(config.storageKey) === 'true';
+        output.textContent = `${config.label} error: ${err.message}`;
+      } finally {
+        toggle.disabled = false;
+      }
+    }
+
+    async function restoreNotificationSettings() {
+      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        Object.values(notificationSettings).forEach(({ toggle }) => {
+          toggle.disabled = true;
+        });
         return;
       }
 
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted') {
-          output.textContent = 'Notification permission denied.';
-          return;
+      for (const [type, config] of Object.entries(notificationSettings)) {
+        const savedPreference = localStorage.getItem(config.storageKey);
+        config.toggle.disabled = true;
+        try {
+          const registration = await getPushRegistration(type, false);
+          const subscription = registration
+            ? await registration.pushManager.getSubscription()
+            : null;
+          const shouldBeEnabled = savedPreference !== 'false'
+            && Notification.permission === 'granted'
+            && Boolean(subscription);
+
+          if (shouldBeEnabled) {
+            config.toggle.checked = true;
+            localStorage.setItem(config.storageKey, 'true');
+            await postSubscription(config.subscribePath, subscription);
+          } else {
+            config.toggle.checked = false;
+            localStorage.setItem(config.storageKey, 'false');
+            if (subscription) {
+              await postSubscription(config.unsubscribePath, { endpoint: subscription.endpoint });
+              await subscription.unsubscribe();
+            }
+          }
+        } catch (err) {
+          console.error(`${config.label} state restore failed:`, err);
+          config.toggle.checked = localStorage.getItem(config.storageKey) === 'true';
+          output.textContent = `${config.label} state could not be restored: ${err.message}`;
+        } finally {
+          config.toggle.disabled = false;
         }
-
-        const reg = await navigator.serviceWorker.ready;
-        const { publicKey } = await (await fetch('/api/vapid-public-key')).json();
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey)
-        });
-
-        await fetch('/api/subscribe', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(sub)
-        });
-
-        notifyBtn.textContent = 'Alerts ✓';
-        notifyBtn.classList.add('connected');
-        output.textContent = 'Hourly water reminders are active!';
-      } catch (err) {
-        output.textContent = 'Alert error: ' + err.message;
       }
-    };
+    }
 
-    complimentNotifyBtn.onclick = async () => {
-      if (!('PushManager' in window)) {
-        output.textContent = 'Add this site to your iPhone Home Screen first, then open it from there to enable alerts.';
-        return;
-      }
+    for (const [type, config] of Object.entries(notificationSettings)) {
+      config.toggle.addEventListener('change', () => {
+        setNotificationEnabled(type, config.toggle.checked);
+      });
+    }
 
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm !== 'granted') {
-          output.textContent = 'Notification permission denied.';
-          return;
-        }
-
-        const reg = await navigator.serviceWorker.register('/compliments/sw.js', {
-          scope: '/compliments/'
-        });
-        const { publicKey } = await (await fetch('/api/vapid-public-key')).json();
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey)
-        });
-
-        const res = await fetch('/api/subscribe-compliments', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(sub)
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-        complimentNotifyBtn.textContent = 'Compliments ✓';
-        complimentNotifyBtn.classList.add('connected');
-        output.textContent = 'Random compliment notifications are active!';
-      } catch (err) {
-        output.textContent = 'Compliment alert error: ' + err.message;
-      }
-    };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.error('Water reminder service worker registration failed:', err);
+      });
+    }
+    restoreNotificationSettings();
   </script>
 </body>
 </html>

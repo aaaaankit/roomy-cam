@@ -181,6 +181,15 @@ async function saveSubscription(env, listKey, legacyKey, subscription) {
   return subscriptions.length;
 }
 
+async function removeSubscription(env, listKey, legacyKey, endpoint) {
+  const subscriptions = await getSubscriptions(env, listKey, legacyKey);
+  const active = subscriptions.filter((subscription) => subscription.endpoint !== endpoint);
+  if (active.length !== subscriptions.length) {
+    await env.DATASET_KV.put(listKey, JSON.stringify(active));
+  }
+  return active.length;
+}
+
 async function sendToSubscriptions(subscriptions, env) {
   const responses = await Promise.all(
     subscriptions.map((subscription) => sendWebPush(subscription, env))
@@ -344,6 +353,26 @@ export default {
       });
     }
 
+    if (url.pathname === "/api/spotify/logout" && request.method === "POST") {
+      if (!env.DATASET_KV) {
+        return new Response(JSON.stringify({ error: "Spotify storage is not configured." }), {
+          status: 503,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const { deviceId } = await request.json();
+      if (!isValidDeviceId(deviceId)) {
+        return new Response(JSON.stringify({ error: "A valid deviceId is required." }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      await env.DATASET_KV.delete(`spotify_token:${deviceId}`);
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
     // 1. Return VAPID Public Key to frontend
     if (url.pathname === "/api/vapid-public-key" && request.method === "GET") {
       return new Response(JSON.stringify({ publicKey: env.VAPID_PUBLIC_KEY || "" }), {
@@ -389,6 +418,39 @@ export default {
       if (!nextAt || !Number.isFinite(Number(nextAt))) {
         await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
       }
+      return new Response(JSON.stringify({ ok: true, devices }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/unsubscribe" && request.method === "POST") {
+      const { endpoint } = await request.json();
+      if (typeof endpoint !== "string" || !endpoint) {
+        return new Response(JSON.stringify({ error: "Invalid push subscription endpoint" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const devices = await removeSubscription(env, "push_subs", "push_sub", endpoint);
+      return new Response(JSON.stringify({ ok: true, devices }), {
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+
+    if (url.pathname === "/api/unsubscribe-compliments" && request.method === "POST") {
+      const { endpoint } = await request.json();
+      if (typeof endpoint !== "string" || !endpoint) {
+        return new Response(JSON.stringify({ error: "Invalid push subscription endpoint" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const devices = await removeSubscription(
+        env,
+        "compliment_push_subs",
+        "compliment_push_sub",
+        endpoint
+      );
       return new Response(JSON.stringify({ ok: true, devices }), {
         headers: { "Content-Type": "application/json" }
       });
