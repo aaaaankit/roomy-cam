@@ -77,7 +77,7 @@ Update `wrangler.jsonc` with the returned namespace ID:
 ]
 ```
 
-The Worker expects the dataset under the KV key `dataset` and the push subscription under `push_sub`.
+The Worker stores the dataset under `dataset`; water and compliment push subscriptions are stored as lists under `push_subs` and `compliment_push_subs`. Existing single-subscription keys are migrated automatically when the corresponding notification schedule runs or a device subscribes.
 
 ### 2. Configure secrets
 
@@ -179,8 +179,8 @@ Default data is used when no dataset or selected field is available:
 | `GET` | `/api/dataset` | `x-editor-pin` | Reads the current dataset |
 | `POST` | `/api/dataset` | `x-editor-pin` | Replaces the current dataset |
 | `GET` | `/api/vapid-public-key` | None | Returns the configured VAPID public key |
-| `POST` | `/api/subscribe` | None | Stores the iPhone push subscription |
-| `POST` | `/api/subscribe-compliments` | None | Stores the separate compliment push subscription |
+| `POST` | `/api/subscribe` | None | Adds a device to the water reminder subscription list |
+| `POST` | `/api/subscribe-compliments` | None | Adds a device to the compliment subscription list |
 | `GET` | `/api/water-reminder` | None | Generates a short Gemini water reminder |
 | `GET` | `/api/compliment-reminder` | None | Generates a short, notification-sized compliment |
 
@@ -209,4 +209,4 @@ The separate compliment schedule is checked every 15 minutes:
 */15 * * * *
 ```
 
-Compliment reminders are scheduled at random intervals between one and four hours and use their own push subscription and service-worker scope. The service worker calls `/api/compliment-reminder` for concise notification text.
+Compliment reminders are scheduled at random intervals between one and four hours and use their own push subscription list and service-worker scope. Each schedule sends to all subscribed devices and removes subscriptions whose push endpoints return `404` or `410`. The service worker calls `/api/compliment-reminder` for concise notification text.

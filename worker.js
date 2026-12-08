@@ -59,7 +59,7 @@ async function sendWebPush(subscription, env) {
 
   const jwt = `${header}.${payload}.${bytesToB64u(new Uint8Array(sig))}`;
 
-  await fetch(subscription.endpoint, {
+  return await fetch(subscription.endpoint, {
     method: "POST",
     headers: {
       TTL: "86400",
@@ -68,14 +68,64 @@ async function sendWebPush(subscription, env) {
   });
 }
 
+async function getSubscriptions(env, listKey, legacyKey) {
+  const saved = await env.DATASET_KV.get(listKey);
+  const subscriptions = saved ? JSON.parse(saved) : [];
+  if (!Array.isArray(subscriptions)) {
+    throw new Error(`KV value "${listKey}" must be a JSON array`);
+  }
+
+  const legacy = await env.DATASET_KV.get(legacyKey);
+  if (legacy) {
+    const subscription = JSON.parse(legacy);
+    if (!subscriptions.some((item) => item.endpoint === subscription.endpoint)) {
+      subscriptions.push(subscription);
+    }
+    await env.DATASET_KV.put(listKey, JSON.stringify(subscriptions));
+    await env.DATASET_KV.delete(legacyKey);
+  }
+
+  return subscriptions;
+}
+
+async function saveSubscription(env, listKey, legacyKey, subscription) {
+  const subscriptions = await getSubscriptions(env, listKey, legacyKey);
+  if (!subscriptions.some((item) => item.endpoint === subscription.endpoint)) {
+    subscriptions.push(subscription);
+    await env.DATASET_KV.put(listKey, JSON.stringify(subscriptions));
+  }
+  return subscriptions.length;
+}
+
+async function sendToSubscriptions(subscriptions, env) {
+  const responses = await Promise.all(
+    subscriptions.map((subscription) => sendWebPush(subscription, env))
+  );
+  return subscriptions.filter((_, index) =>
+    responses[index].status !== 404 && responses[index].status !== 410
+  );
+}
+
+async function sendAndPruneSubscriptions(env, listKey, subscriptions) {
+  const active = await sendToSubscriptions(subscriptions, env);
+  if (active.length !== subscriptions.length) {
+    await env.DATASET_KV.put(listKey, JSON.stringify(active));
+  }
+  return active;
+}
+
 export default {
   // Hourly water reminders and randomized compliment reminders use separate subscriptions.
   async scheduled(event, env) {
     if (!env.DATASET_KV || !env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return;
 
     if (event.cron === "*/15 * * * *") {
-      const savedSub = await env.DATASET_KV.get("compliment_push_sub");
-      if (!savedSub) return;
+      const subscriptions = await getSubscriptions(
+        env,
+        "compliment_push_subs",
+        "compliment_push_sub"
+      );
+      if (!subscriptions.length) return;
 
       const nextAtValue = await env.DATASET_KV.get("next_compliment_at");
       const nextAt = Number(nextAtValue);
@@ -85,15 +135,20 @@ export default {
       }
 
       if (Date.now() >= nextAt) {
-        await sendWebPush(JSON.parse(savedSub), env);
+        await sendAndPruneSubscriptions(
+          env,
+          "compliment_push_subs",
+          subscriptions
+        );
         await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
       }
       return;
     }
 
-    const savedSub = await env.DATASET_KV.get("push_sub");
-    if (!savedSub) return;
-    await sendWebPush(JSON.parse(savedSub), env);
+    const subscriptions = await getSubscriptions(env, "push_subs", "push_sub");
+    if (subscriptions.length) {
+      await sendAndPruneSubscriptions(env, "push_subs", subscriptions);
+    }
   },
 
   async fetch(request, env) {
@@ -106,23 +161,45 @@ export default {
       });
     }
 
-    // 2. Save iPhone Push Subscription in KV
+    // 2. Save water reminder subscriptions in KV
     if (url.pathname === "/api/subscribe" && request.method === "POST") {
-      const sub = await request.text();
-      await env.DATASET_KV.put("push_sub", sub);
-      return new Response(JSON.stringify({ ok: true }), {
+      const subscription = await request.json();
+      if (typeof subscription?.endpoint !== "string" || !subscription.endpoint) {
+        return new Response(JSON.stringify({ error: "Invalid push subscription" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const devices = await saveSubscription(
+        env,
+        "push_subs",
+        "push_sub",
+        subscription
+      );
+      return new Response(JSON.stringify({ ok: true, devices }), {
         headers: { "Content-Type": "application/json" }
       });
     }
 
     if (url.pathname === "/api/subscribe-compliments" && request.method === "POST") {
-      const sub = await request.text();
-      await env.DATASET_KV.put("compliment_push_sub", sub);
+      const subscription = await request.json();
+      if (typeof subscription?.endpoint !== "string" || !subscription.endpoint) {
+        return new Response(JSON.stringify({ error: "Invalid push subscription" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const devices = await saveSubscription(
+        env,
+        "compliment_push_subs",
+        "compliment_push_sub",
+        subscription
+      );
       const nextAt = await env.DATASET_KV.get("next_compliment_at");
       if (!nextAt || !Number.isFinite(Number(nextAt))) {
         await env.DATASET_KV.put("next_compliment_at", nextComplimentTime());
       }
-      return new Response(JSON.stringify({ ok: true }), {
+      return new Response(JSON.stringify({ ok: true, devices }), {
         headers: { "Content-Type": "application/json" }
       });
     }
