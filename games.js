@@ -1,25 +1,25 @@
 (() => {
   const GAME_DEFINITIONS = [
-    { id: "pop-lock", title: "Pop the Lock", category: "Tap & timing", instruction: "Tap when the needle reaches the glowing target.", duration: 15 },
-    { id: "stack-tower", title: "Stack Tower", category: "Tap & timing", instruction: "Tap to drop each block. Keep the tower standing.", duration: 20 },
-    { id: "orbit-hopper", title: "Orbit Hopper", category: "Tap & timing", instruction: "Tap when your orbiting dot reaches the next planet.", duration: 15 },
-    { id: "pin-wheel", title: "Pin Wheel", category: "Tap & timing", instruction: "Tap to launch a pin. Don't hit one already stuck.", duration: 20 },
-    { id: "color-switch", title: "Color Switch Dash", category: "Tap & timing", instruction: "Tap only when the ball and gate colors match.", duration: 15 },
-    { id: "micro-flappy", title: "Micro-Flappy", category: "Tap & timing", instruction: "Tap to flap through the gaps. Each run has a new physics twist.", duration: 15 },
-    { id: "bridge-builder", title: "Bridge Builder", category: "Hold & release", instruction: "Hold to grow a bridge, release to cross the gap.", duration: 20 },
-    { id: "mini-putt", title: "Mini-Putt", category: "Hold & release", instruction: "Pull back from the ball, then release to putt.", duration: 20 },
-    { id: "risky-inflate", title: "Risky Inflate", category: "Hold & release", instruction: "Hold to inflate. Release before the balloon hits spikes.", duration: 15 },
-    { id: "wave-glider", title: "Wave Glider", category: "Hold & release", instruction: "Hold to dive; release to rise through the rings.", duration: 15 },
-    { id: "neon-slicer", title: "Neon Slicer", category: "Drag & draw", instruction: "Swipe through shapes. Avoid the red bombs.", duration: 15 },
-    { id: "sand-funnel", title: "Sand Funnel", category: "Drag & draw", instruction: "Draw ramps to guide each colored grain into its matching bucket.", duration: 20 },
+    { id: "pop-lock", title: "Pop the Lock", category: "Tap & timing", instruction: "Tap when the needle reaches the glowing target.", duration: null },
+    { id: "stack-tower", title: "Stack Tower", category: "Tap & timing", instruction: "Tap to drop each block. Keep the tower standing.", duration: null },
+    { id: "orbit-hopper", title: "Orbit Hopper", category: "Tap & timing", instruction: "Tap when your orbiting dot reaches the next planet.", duration: null },
+    { id: "pin-wheel", title: "Pin Wheel", category: "Tap & timing", instruction: "Tap to launch a pin. Don't hit one already stuck.", duration: null },
+    { id: "color-switch", title: "Color Switch Dash", category: "Tap & timing", instruction: "Tap only when the ball and gate colors match.", duration: null },
+    { id: "micro-flappy", title: "Micro-Flappy", category: "Tap & timing", instruction: "Tap to flap through the gaps. Each run has a new physics twist.", duration: null },
+    { id: "bridge-builder", title: "Bridge Builder", category: "Hold & release", instruction: "Hold to grow a bridge, release to cross the gap.", duration: null },
+    { id: "mini-putt", title: "Mini-Putt", category: "Hold & release", instruction: "Pull back from the ball, then release to putt.", duration: null },
+    { id: "risky-inflate", title: "Risky Inflate", category: "Hold & release", instruction: "Hold to inflate; release to score or pop and redraw the spikes.", duration: null },
+    { id: "wave-glider", title: "Wave Glider", category: "Hold & release", instruction: "Hold to dive; release to rise through the rings.", duration: null },
+    { id: "neon-slicer", title: "Neon Slicer", category: "Drag & draw", instruction: "Swipe through shapes. Avoid the red bombs.", duration: null },
+    { id: "sand-funnel", title: "Sand Funnel", category: "Drag & draw", instruction: "Draw ramps to guide each colored grain into its matching bucket.", duration: null },
     { id: "ice-slide", title: "Ice Slide Maze", category: "Drag & draw", instruction: "Swipe to slide until a wall. Paint every tile.", duration: 20 },
-    { id: "2048-sprint", title: "2048 Sprint", category: "Drag & draw", instruction: "Swipe to merge matching tiles before time runs out.", duration: 30 },
-    { id: "bullet-dodge", title: "Bullet Dodge", category: "Drag & draw", instruction: "Drag your ship and dodge the falling shapes.", duration: 15 },
-    { id: "odd-shade", title: "Odd Shade Out", category: "Reflex & brain", instruction: "Tap the one tile with a different shade.", duration: 30 },
-    { id: "stroop-trap", title: "Stroop Color Trap", category: "Reflex & brain", instruction: "Choose the ink color, not the word.", duration: 15 },
-    { id: "grid-memory", title: "Grid Memory Flash", category: "Reflex & brain", instruction: "Remember the lit tiles, then tap them back.", duration: 20 },
-    { id: "speedrun-16", title: "1-to-16 Speedrun", category: "Reflex & brain", instruction: "Tap the scattered numbers in ascending order.", duration: 30 },
-    { id: "safe-cracker", title: "Safe Cracker", category: "Reflex & brain", instruction: "Drag the dial to the pulse, then tap to crack it.", duration: 20 }
+    { id: "2048-sprint", title: "2048 Sprint", category: "Drag & draw", instruction: "Swipe to merge matching tiles and build to 2048.", duration: null },
+    { id: "bullet-dodge", title: "Bullet Dodge", category: "Drag & draw", instruction: "Drag your ship and dodge the falling shapes.", duration: null },
+    { id: "odd-shade", title: "Odd Shade Out", category: "Reflex & brain", instruction: "Tap the one tile with a different shade.", duration: null },
+    { id: "stroop-trap", title: "Stroop Color Trap", category: "Reflex & brain", instruction: "Choose the ink color, not the word.", duration: null },
+    { id: "grid-memory", title: "Grid Memory Flash", category: "Reflex & brain", instruction: "Remember the lit tiles, then tap them back.", duration: null },
+    { id: "speedrun-16", title: "1-to-16 Speedrun", category: "Reflex & brain", instruction: "Tap scattered numbers in order; they reshuffle after every correct tap.", duration: 30 },
+    { id: "safe-cracker", title: "Safe Cracker", category: "Reflex & brain", instruction: "Drag the dial to the pulse, then tap to crack it.", duration: null }
   ];
 
   const COLORS = ["#55e7ff", "#ff62cb", "#ffd75e", "#8bff89"];
@@ -86,7 +86,7 @@
       canvas.tabIndex = 0;
       const hud = createElement("div", "game-hud");
       const score = createElement("span", "game-score", "Score 0");
-      const timer = createElement("span", "game-timer", `${game.duration}s`);
+      const timer = createElement("span", "game-timer", game.duration === null ? "∞" : `${game.duration}s`);
       hud.append(score, timer);
 
       const overlay = createElement("div", "game-overlay");
@@ -258,7 +258,9 @@
       const elapsed = now - startedAt;
       const delta = Math.min(0.04, (now - previousFrame) / 1000);
       previousFrame = now;
-      const timeLeft = Math.max(0, panel.game.duration - elapsed / 1000);
+      const timeLeft = panel.game.duration === null
+        ? null
+        : Math.max(0, panel.game.duration - (now - (game.timerStartedAt ?? startedAt)) / 1000);
       const oldScore = game.score;
       const outcome = game.update(delta, elapsed, now);
       if (game.score > oldScore) burst(randomBetween(width * 0.35, width * 0.75), height * 0.3, GAME_SKINS[panel.game.id].accent, 8);
@@ -269,14 +271,14 @@
       drawParticles();
       if (now - lastHudAt > 120) {
         panel.score.textContent = `Score ${game.score}`;
-        panel.timer.textContent = `${timeLeft.toFixed(1)}s`;
+        panel.timer.textContent = timeLeft === null ? "∞" : `${timeLeft.toFixed(1)}s`;
         lastHudAt = now;
       }
       if (outcome) {
         finishRound(outcome);
         return;
       }
-      if (timeLeft <= 0) {
+      if (timeLeft !== null && timeLeft <= 0) {
         finishRound("Time!");
         return;
       }
@@ -330,7 +332,6 @@
         model.score += 1;
         direction *= -1;
         target = (target + randomBetween(1.0, 2.5)) % TAU;
-        if (model.score >= 8) return "Nice! Lock popped.";
       };
       model.draw = (ctx, _, __, elapsed) => {
         const radius = Math.min(width, height) * 0.29;
@@ -359,7 +360,6 @@
         baseX = left;
         blockWidth = overlap;
         blockX = direction > 0 ? 8 : width - blockWidth - 8;
-        if (model.score >= 10) return "Nice! Tower stacked.";
       };
       model.draw = (ctx) => {
         const blockHeight = 24;
@@ -383,7 +383,6 @@
         model.score += 1;
         target = (target + randomBetween(1.3, 2.2)) % TAU;
         speed += 0.18;
-        if (model.score >= 6) return "Nice! Orbit complete.";
       };
       model.draw = (ctx, _, __, elapsed) => {
         drawRing(ctx, cx, cy, radius, "rgba(131,156,255,0.36)", 2);
@@ -402,7 +401,6 @@
         if (pins.some((pin) => angleDifference(pin, angle) < 0.3)) return "Your pin hit another one.";
         pins.push(angle);
         model.score += 1;
-        if (model.score >= 8) return "Nice! Wheel cleared.";
       };
       model.draw = (ctx, _, __, elapsed) => {
         drawPinwheel(ctx, cx, cy, radius, angle, elapsed);
@@ -415,13 +413,16 @@
       let gateColor = randomInt(COLORS.length);
       let rotation = 0;
       let ballPhase = 0;
+      function differentColor(current) {
+        const next = randomInt(COLORS.length - 1);
+        return next >= current ? next + 1 : next;
+      }
       model.update = (delta) => { rotation += delta * 0.8; ballPhase += delta * 2.4; };
       model.pointerDown = () => {
         if (ballColor !== gateColor) return "Wrong color.";
         model.score += 1;
-        if (model.score >= 8) return "Nice! Gate dash cleared.";
-        gateColor = randomInt(COLORS.length);
-        if (model.score % 2 === 0) ballColor = randomInt(COLORS.length);
+        ballColor = differentColor(ballColor);
+        gateColor = differentColor(gateColor);
       };
       model.draw = (ctx, _, __, elapsed) => {
         const radius = Math.min(width, height) * 0.3;
@@ -482,24 +483,74 @@
       let platformX = width * 0.7;
       let platformWidth = width * 0.16;
       let gap = platformX - (startX + width * 0.16);
-      model.update = (delta) => { if (holding) holdTime += delta; };
-      model.pointerDown = () => { holding = true; holdTime = 0; };
-      model.pointerUp = () => {
-        if (!holding) return;
-        holding = false;
-        const bridgeLength = holdTime * width * 0.62;
-        if (bridgeLength < gap || bridgeLength > gap + platformWidth) return "Bridge missed the pillar.";
-        model.score += 1;
-        if (model.score >= 6) return "Nice! You crossed every gap.";
+      const groundY = height * 0.74;
+      let phase = "idle";
+      let bridgeLength = 0;
+      let bridgeValid = false;
+      let bridgeFallProgress = 0;
+      let playerProgress = 0;
+      let playerX = startX + platformWidth;
+      let playerY = groundY;
+
+      function moveToNextPlatform() {
         startX = platformX;
         if (startX > width * 0.62) startX = width * 0.18;
         const minimumPlatformX = startX + platformWidth + width * 0.16;
         const maximumPlatformX = Math.min(width * 0.88, minimumPlatformX + width * 0.28);
         platformX = randomBetween(minimumPlatformX, Math.max(minimumPlatformX, maximumPlatformX));
         gap = platformX - (startX + platformWidth);
+        phase = "idle";
+        bridgeLength = 0;
+        holdTime = 0;
+        bridgeFallProgress = 0;
+        playerProgress = 0;
+        playerX = startX + platformWidth;
+        playerY = groundY;
+      }
+
+      model.update = (delta) => {
+        if (holding) {
+          holdTime += delta;
+          return;
+        }
+        if (phase === "bridge-fall") {
+          bridgeFallProgress = Math.min(1, bridgeFallProgress + delta / 0.42);
+          if (bridgeFallProgress === 1) phase = "crossing";
+        } else if (phase === "crossing") {
+          playerProgress = Math.min(1, playerProgress + delta * width * 0.72 / Math.max(bridgeLength, 1));
+          playerX = startX + platformWidth + bridgeLength * playerProgress;
+          if (playerProgress === 1) {
+            if (bridgeValid) {
+              model.score += 1;
+              moveToNextPlatform();
+            } else {
+              phase = "falling";
+            }
+          }
+        } else if (phase === "falling") {
+          playerX += delta * width * 0.12;
+          playerY += delta * height * 0.8;
+          if (playerY > height + 40) return "You fell between the platforms.";
+        }
       };
-      model.draw = (ctx) => {
-        const y = height * 0.74;
+      model.pointerDown = () => {
+        if (phase !== "idle") return;
+        holding = true;
+        holdTime = 0;
+      };
+      model.pointerUp = () => {
+        if (!holding) return;
+        holding = false;
+        bridgeLength = holdTime * width * 0.62;
+        bridgeValid = bridgeLength >= gap && bridgeLength <= gap + platformWidth;
+        bridgeFallProgress = 0;
+        playerProgress = 0;
+        playerX = startX + platformWidth;
+        playerY = groundY;
+        phase = "bridge-fall";
+      };
+      model.draw = (ctx, _, __, elapsed) => {
+        const y = groundY;
         const platformGradient = ctx.createLinearGradient(0, y, 0, y + 24);
         platformGradient.addColorStop(0, "#83f2ff");
         platformGradient.addColorStop(1, "#2777a1");
@@ -508,11 +559,44 @@
         targetGradient.addColorStop(0, "#d4c8ff");
         targetGradient.addColorStop(1, "#7257be");
         drawRect(ctx, platformX, y, platformWidth, 24, targetGradient, "rgba(255,255,255,0.5)", 1);
-        if (holding) {
-          const bridgeHeight = holdTime * width * 0.62;
-          drawRect(ctx, startX + platformWidth - 3, y - bridgeHeight, 6, bridgeHeight, "#ffd75e", "#fff4c4", 1);
+        if (holding || phase !== "idle") {
+          const angle = holding ? -Math.PI / 2 : -Math.PI / 2 + bridgeFallProgress * Math.PI / 2;
+          const visibleBridgeLength = holding ? holdTime * width * 0.62 : bridgeLength;
+          const gradient = ctx.createLinearGradient(0, -6, Math.max(visibleBridgeLength, 1), 6);
+          gradient.addColorStop(0, "#fff1a8");
+          gradient.addColorStop(0.5, "#ffd75e");
+          gradient.addColorStop(1, "#dc8845");
+          ctx.save();
+          ctx.translate(startX + platformWidth, y);
+          ctx.rotate(angle);
+          drawRect(ctx, 0, -6, visibleBridgeLength, 12, gradient, "#fff4c4", 1);
+          for (let plank = 12; plank < visibleBridgeLength; plank += 18) {
+            drawLine(ctx, plank, -5, plank, 5, "rgba(118,77,42,0.55)", 1.5);
+          }
+          ctx.restore();
         }
-        drawGlossyCircle(ctx, startX + platformWidth / 2, y - 14, 10, "#fff", "#fff");
+        const crossing = phase === "crossing" || phase === "falling";
+        const characterX = crossing ? playerX : startX + platformWidth * 0.62;
+        const characterY = crossing ? playerY : y;
+        const stride = phase === "crossing" ? Math.sin(elapsed / 42) * 5 : 0;
+        ctx.save();
+        if (phase === "falling") {
+          ctx.translate(characterX, characterY - 16);
+          ctx.rotate(Math.min(Math.PI / 2, playerProgress + (characterY - y) / 80));
+          drawCircle(ctx, 0, -17, 7, "#ffd6ad", "#774e53", 1);
+          drawLine(ctx, 0, -10, 0, 7, "#596cd1", 5);
+          drawLine(ctx, 0, -2, -8, 4, "#ffd6ad", 3);
+          drawLine(ctx, 0, 7, -7, 15, "#343c70", 3);
+          drawLine(ctx, 0, 7, 8, 15, "#343c70", 3);
+        } else {
+          drawCircle(ctx, characterX, characterY - 17, 7, "#ffd6ad", "#774e53", 1);
+          drawLine(ctx, characterX, characterY - 10, characterX, characterY + 5, "#596cd1", 5);
+          drawLine(ctx, characterX, characterY - 4, characterX - 7, characterY + 1 + stride, "#ffd6ad", 3);
+          drawLine(ctx, characterX, characterY - 4, characterX + 7, characterY + 1 - stride, "#ffd6ad", 3);
+          drawLine(ctx, characterX, characterY + 5, characterX - 6, characterY + 14 + stride, "#343c70", 3);
+          drawLine(ctx, characterX, characterY + 5, characterX + 6, characterY + 14 - stride, "#343c70", 3);
+        }
+        ctx.restore();
       };
     } else if (id === "mini-putt") {
       let ball = { x: width * 0.2, y: height * 0.74 };
@@ -521,6 +605,26 @@
       let aimPoint = null;
       let strokes = 0;
       let movingShot = null;
+      function moveHoleToDifferentDirection(previousDirection) {
+        const candidates = [];
+        let fallback = null;
+        let greatestDirectionChange = -1;
+        for (let row = 0; row < 5; row++) for (let column = 0; column < 5; column++) {
+          const candidate = {
+            x: width * (0.12 + column * 0.19),
+            y: height * (0.18 + row * 0.16)
+          };
+          const actualAngle = Math.atan2(candidate.y - ball.y, candidate.x - ball.x);
+          if (Math.hypot(candidate.x - ball.x, candidate.y - ball.y) <= 100) continue;
+          const directionChange = angleDifference(actualAngle, previousDirection);
+          if (directionChange > greatestDirectionChange) {
+            fallback = candidate;
+            greatestDirectionChange = directionChange;
+          }
+          if (directionChange > 0.65) candidates.push(candidate);
+        }
+        hole = candidates.length ? candidates[randomInt(candidates.length)] : fallback;
+      }
       model.update = (delta) => {
         if (!movingShot) return;
         movingShot.progress = Math.min(1, movingShot.progress + delta / movingShot.duration);
@@ -529,9 +633,12 @@
         ball.y = movingShot.from.y + (movingShot.to.y - movingShot.from.y) * eased;
         if (movingShot.progress < 1) return;
         movingShot = null;
-        if (Math.hypot(ball.x - hole.x, ball.y - hole.y) < 38) return "Nice! Putt sunk.";
-        if (strokes >= 3) return "Three putts. Hole missed.";
-        ball = { x: width * 0.2, y: height * 0.74 };
+        if (Math.hypot(ball.x - hole.x, ball.y - hole.y) < 38) {
+          const previousDirection = Math.atan2(hole.y - ball.y, hole.x - ball.x);
+          ball = { ...hole };
+          model.score += 1;
+          moveHoleToDifferentDirection(previousDirection);
+        }
       };
       model.pointerDown = (point) => {
         if (movingShot) return;
@@ -568,46 +675,70 @@
             const trailY = ball.y + (downPoint.y - aimPoint.y) * i * 0.2;
             drawCircle(ctx, trailX, trailY, 2.2, "#fff7cd");
           }
-          drawText(ctx, `SHOT ${strokes + 1}/3`, cx, height * 0.19, 14, "#fff");
+          drawText(ctx, `SHOT ${strokes + 1}`, cx, height * 0.19, 14, "#fff");
         }
       };
     } else if (id === "risky-inflate") {
       let inflation = 0.12;
-      let limit = randomBetween(0.66, 0.9);
       let holding = false;
-      model.update = (delta) => { if (holding) inflation += delta * 0.47; };
+      let poppedFor = 0;
+      const cageX = cx - 52;
+      const cageY = height * 0.19;
+      const cageHeight = height * 0.62;
+      function scatterSpikes() {
+        return Array.from({ length: 10 }, () => ({
+          x: randomBetween(cageX + 8, cageX + 96),
+          y: randomBetween(cageY + 10, cageY + cageHeight - 14),
+          angle: randomBetween(0, TAU)
+        }));
+      }
+      let spikes = scatterSpikes();
+      let limit = randomBetween(0.66, 0.9);
+      model.update = (delta) => {
+        if (holding) inflation += delta * 0.47;
+        poppedFor = Math.max(0, poppedFor - delta);
+      };
       model.pointerDown = () => { holding = true; };
       model.pointerUp = () => {
         if (!holding) return;
         holding = false;
-        if (inflation >= limit) return "Pop! The balloon hit a spike.";
-        model.score += Math.floor(inflation * 10);
-        if (model.score >= 24) return "Nice! You banked a big score.";
+        if (inflation >= limit) poppedFor = 0.32;
+        else model.score += Math.floor(inflation * 10);
         inflation = 0.12;
         limit = randomBetween(0.66, 0.9);
+        spikes = scatterSpikes();
       };
       model.draw = (ctx, _, __, elapsed) => {
-        const cageX = cx - 52;
-        const cageY = height * 0.19;
-        const cageHeight = height * 0.62;
         drawRect(ctx, cageX, cageY, 104, cageHeight, "rgba(25,28,47,0.42)", "rgba(208,220,255,0.7)", 2);
-        for (let i = 0; i < 7; i++) {
-          const x = cx - 41 + i * 14;
+        spikes.forEach((spike) => {
+          ctx.save();
+          ctx.translate(spike.x, spike.y);
+          ctx.rotate(spike.angle);
           ctx.beginPath();
-          ctx.moveTo(x - 5, cageY + 13);
-          ctx.lineTo(x, cageY + 3);
-          ctx.lineTo(x + 5, cageY + 13);
+          ctx.moveTo(-7, 5);
+          ctx.lineTo(0, -8);
+          ctx.lineTo(7, 5);
           ctx.closePath();
           ctx.fillStyle = "#ff6961";
           ctx.fill();
-          drawLine(ctx, x, cageY + 13, x, cageY + 21, "rgba(255,111,113,0.65)", 2);
-        }
+          drawLine(ctx, 0, 5, 0, 10, "rgba(255,111,113,0.65)", 2);
+          ctx.restore();
+        });
         for (let x = cageX + 16; x < cageX + 104; x += 22) {
           drawLine(ctx, x, cageY + 25, x, cageY + cageHeight, "rgba(198,213,255,0.21)", 1);
         }
         const balloonRadius = 24 + inflation * 75;
-        drawLine(ctx, cx, height * 0.65 + balloonRadius * 0.86, cx, height * 0.85, "rgba(255,214,234,0.85)", 1.5);
-        drawGlossyCircle(ctx, cx, height * 0.65, balloonRadius, "#ff62cb", "#ffd9ee");
+        if (poppedFor > 0) {
+          for (let i = 0; i < 12; i++) {
+            const angle = i * TAU / 12 + elapsed / 90;
+            drawLine(ctx, cx + Math.cos(angle) * 10, height * 0.65 + Math.sin(angle) * 10,
+              cx + Math.cos(angle) * (30 + poppedFor * 45), height * 0.65 + Math.sin(angle) * (30 + poppedFor * 45),
+              "#ffb5d8", 2);
+          }
+        } else {
+          drawLine(ctx, cx, height * 0.65 + balloonRadius * 0.86, cx, height * 0.85, "rgba(255,214,234,0.85)", 1.5);
+          drawGlossyCircle(ctx, cx, height * 0.65, balloonRadius, "#ff62cb", "#ffd9ee");
+        }
         drawRect(ctx, cx - 54, height * 0.85, 108, 8, "#4a4a60");
         drawRect(ctx, cx - 54, height * 0.85, 108 * Math.min(1, inflation), 8, "#b6a2ff");
         drawText(ctx, holding ? "HOLD" : "RELEASE", cx, height * 0.91, 11, "#fff");
@@ -698,7 +829,10 @@
         });
       }
       addParticle();
-      model.update = (delta) => {
+      model.update = (delta, _, now) => {
+        for (let i = lines.length - 1; i >= 0; i--) {
+          if (lines[i].expiresAt <= now) lines.splice(i, 1);
+        }
         particles.forEach((particle) => {
           particle.vy += 360 * delta;
           particle.x += particle.vx * delta;
@@ -726,17 +860,19 @@
           }
         }
       };
-      model.pointerDown = (point) => {
-        drawing = { a: point, b: point };
+      model.pointerDown = (point, _, now) => {
+        drawing = { a: point, b: point, expiresAt: now + 5000 };
         lines.push(drawing);
       };
       model.pointerMove = (point) => { if (drawing) drawing.b = point; };
       model.pointerUp = () => { drawing = null; };
-      model.draw = (ctx, _, __, elapsed) => {
+      model.draw = (ctx, _, __, elapsed, now) => {
         lines.forEach((line) => {
+          ctx.globalAlpha = clamp((line.expiresAt - now) / 1000, 0, 1);
           drawLine(ctx, line.a.x, line.a.y, line.b.x, line.b.y, "#d4c8ff", 7);
           drawLine(ctx, line.a.x, line.a.y - 2, line.b.x, line.b.y - 2, "rgba(255,255,255,0.65)", 1.5);
         });
+        ctx.globalAlpha = 1;
         buckets.forEach((bucket) => {
           drawRect(ctx, bucket.x, bucket.y, bucket.width, height * 0.12, "rgba(30,26,38,0.58)", bucket.color, 3);
           drawLine(ctx, bucket.x + 5, bucket.y + 8, bucket.x + bucket.width - 5, bucket.y + 8, bucket.color, 3);
@@ -751,10 +887,33 @@
       };
     } else if (id === "ice-slide") {
       const size = 5;
-      const walls = new Set([2, 7, 21]);
-      const visited = new Set([0]);
+      const baseMaps = [[2, 20, 23], [3, 4, 12, 17, 20, 24], [3, 7, 10, 14, 15, 23], [5, 14, 21, 24]];
+      let walls = new Set();
+      let visited = new Set();
       let position = { x: 0, y: 0 };
       let swipeStart = null;
+      let lastMap = -1;
+      function transformCell(index, transform) {
+        let x = index % size;
+        let y = Math.floor(index / size);
+        if (transform >= 4) x = size - 1 - x;
+        for (let turn = 0; turn < transform % 4; turn++) [x, y] = [size - 1 - y, x];
+        return y * size + x;
+      }
+      function generateMap() {
+        const mapCount = baseMaps.length * 8;
+        let map = randomInt(mapCount);
+        if (map === lastMap) map = (map + 1) % mapCount;
+        lastMap = map;
+        const layout = baseMaps[Math.floor(map / 8)];
+        const transform = map % 8;
+        walls = new Set(layout.map((cell) => transformCell(cell, transform)));
+        const start = transformCell(0, transform);
+        position = { x: start % size, y: Math.floor(start / size) };
+        visited = new Set([start]);
+        model.timerStartedAt = performance.now();
+      }
+      generateMap();
       function slide(dx, dy) {
         let nextX = position.x;
         let nextY = position.y;
@@ -768,8 +927,10 @@
           visited.add(nextY * size + nextX);
         }
         position = { x: nextX, y: nextY };
-        model.score = visited.size;
-        if (visited.size >= size * size - walls.size) return "Nice! Every tile is painted.";
+        if (visited.size >= size * size - walls.size) {
+          model.score += 1;
+          generateMap();
+        }
       }
       model.pointerDown = (point) => { swipeStart = point; };
       model.pointerUp = (point) => {
@@ -916,12 +1077,8 @@
     } else if (id === "odd-shade") {
       let odd = randomInt(16);
       let hue = randomInt(360);
-      let questionStarted = startedAt;
-      function resetQuestion(now) { odd = randomInt(16); hue = randomInt(360); questionStarted = now; }
-      model.update = (_, __, now) => {
-        if (now - questionStarted > 4000) return "The four-second bar ran out.";
-      };
-      model.pointerDown = (point, _, now) => {
+      function resetQuestion() { odd = randomInt(16); hue = randomInt(360); }
+      model.pointerDown = (point) => {
         const cell = Math.min(width / 4.8, height / 4.8);
         const x0 = (width - cell * 4) / 2;
         const y0 = (height - cell * 4) / 2;
@@ -930,14 +1087,12 @@
         if (x < 0 || x > 3 || y < 0 || y > 3) return;
         if (y * 4 + x !== odd) return "Wrong tile.";
         model.score += 1;
-        resetQuestion(now);
+        resetQuestion();
       };
-      model.draw = (ctx, _, __, elapsed, now) => {
+      model.draw = (ctx) => {
         const cell = Math.min(width / 4.8, height / 4.8);
         const x0 = (width - cell * 4) / 2;
         const y0 = (height - cell * 4) / 2;
-        const ratio = clamp(1 - (now - questionStarted) / 4000, 0, 1);
-        drawRect(ctx, width * 0.16, height * 0.18, width * 0.68 * ratio, 5, "#ff62cb");
         for (let i = 0; i < 16; i++) {
           const shade = i === odd ? 66 : 52;
           drawRect(ctx, x0 + (i % 4) * cell + 3, y0 + Math.floor(i / 4) * cell + 3, cell - 6, cell - 6, `hsl(${hue} 66% ${shade}%)`);
@@ -962,7 +1117,6 @@
         if (point.y < top - 8 || point.y > top + 120 || selected !== inkColor) return "Wrong ink color.";
         model.score += 1;
         nextWord();
-        if (model.score >= 12) return "Nice! Color trap cleared.";
       };
       model.draw = (ctx) => {
         drawText(ctx, COLOR_NAMES[wordColor], cx, height * 0.42, 34, COLORS[inkColor]);
@@ -1023,13 +1177,16 @@
       };
     } else if (id === "speedrun-16") {
       const numbers = Array.from({ length: 16 }, (_, i) => i + 1);
-      for (let i = numbers.length - 1; i > 0; i--) {
-        const j = randomInt(i + 1);
-        [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+      function shuffleNumbers() {
+        for (let i = numbers.length - 1; i > 0; i--) {
+          const j = randomInt(i + 1);
+          [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+        }
       }
+      shuffleNumbers();
       let next = 1;
       model.score = 0;
-      model.pointerDown = (point) => {
+      model.pointerDown = (point, _, now) => {
         const cell = Math.min(width / 4.6, height / 4.6);
         const x = Math.floor((point.x - (width - cell * 4) / 2) / cell);
         const y = Math.floor((point.y - (height - cell * 4) / 2) / cell);
@@ -1038,7 +1195,9 @@
         if (value !== next) return "Wrong number.";
         model.score += 1;
         next += 1;
-        if (next === 17) return "Nice! 1 to 16 complete.";
+        if (next === 17) next = 1;
+        shuffleNumbers();
+        model.timerStartedAt = now;
       };
       model.draw = (ctx, _, __, elapsed) => {
         const cell = Math.min(width / 4.6, height / 4.6);
@@ -1047,18 +1206,10 @@
         for (let i = 0; i < 16; i++) {
           const x = x0 + (i % 4) * cell;
           const y = y0 + Math.floor(i / 4) * cell;
-          const active = numbers[i] === next;
-          const pulse = active ? 1 + Math.sin(elapsed / 90) * 0.045 : 1;
-          drawRect(ctx, x + 3, y + 3, cell - 6, cell - 6, numbers[i] < next ? "#55556d" : active ? "#453d57" : "#29293f");
-          if (active) {
-            ctx.save();
-            ctx.translate(x + cell / 2, y + cell / 2);
-            ctx.scale(pulse, pulse);
-            drawText(ctx, String(numbers[i]), 0, 7, 23, "#ffd75e");
-            ctx.restore();
-          } else drawText(ctx, String(numbers[i]), x + cell / 2, y + cell / 2 + 7, 23, "#fff");
+          drawRect(ctx, x + 3, y + 3, cell - 6, cell - 6, "#29293f");
+          drawText(ctx, String(numbers[i]), x + cell / 2, y + cell / 2 + 7, 23, "#fff");
         }
-        drawText(ctx, `NEXT ${next}`, cx, height * 0.18, 14, "#b6a2ff");
+        drawText(ctx, "IN ORDER", cx, height * 0.18, 14, "#b6a2ff");
       };
     } else if (id === "safe-cracker") {
       let angle = 0;
@@ -1073,7 +1224,6 @@
         if (angleDifference(angle, target) < 0.24) {
           model.score += 1;
           target = (target + randomBetween(1.2, 2.4)) % TAU;
-          if (model.score >= 5) return "Nice! Safe cracked.";
           return;
         }
         dragging = true;
