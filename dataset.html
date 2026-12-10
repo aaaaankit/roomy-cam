@@ -32,6 +32,17 @@
       background: #1c1c1e; border: 1px solid #2c2c2e; border-radius: 16px;
       padding: 18px; margin-bottom: 18px;
     }
+    .editor-section { padding: 0; overflow: hidden; }
+    .editor-section summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 18px; font-size: 15px; font-weight: 700; cursor: pointer; list-style: none;
+    }
+    .editor-section summary::-webkit-details-marker { display: none; }
+    .editor-section summary::after {
+      content: "+"; color: #0a84ff; font-size: 22px; font-weight: 400; line-height: 1;
+    }
+    .editor-section[open] summary::after { content: "−"; }
+    .section-content { padding: 0 18px 18px; }
     label { display: block; font-size: 13px; color: #98989d; margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
     input[type="text"], textarea {
       width: 100%; background: #2c2c2e; color: #fff; border: 1px solid #3a3a3c;
@@ -54,6 +65,19 @@
     .list-item textarea:focus, .list-item input[type="text"]:focus { background: #1c1c1e; border-color: #0a84ff; outline: none; }
     .btn-del { background: rgba(255, 69, 58, 0.15); color: #ff453a; border: none; border-radius: 8px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 
+    .tag-cloud { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tone-tag {
+      display: inline-flex; align-items: center; gap: 8px; padding: 7px 8px 7px 12px;
+      border: 1px solid #414145; border-radius: 999px; background: #303034;
+      color: #f5f5f7; font-size: 14px; line-height: 1.2;
+    }
+    .tag-remove {
+      display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+      border: 0; border-radius: 50%; background: rgba(255, 69, 58, 0.18);
+      color: #ff6961; font-size: 17px; line-height: 1; cursor: pointer;
+    }
+    .empty-tags { color: #98989d; font-size: 14px; padding: 4px 0; }
+
     .status { text-align: center; font-size: 14px; margin-top: 12px; min-height: 20px; color: #30d158; }
     .status.err { color: #ff453a; }
   </style>
@@ -73,33 +97,47 @@
     <a class="back-link" href="/">← Camera</a>
   </header>
 
-  <div class="card">
-    <label for="playlistUri">Spotify Playlist URL or URI</label>
-    <input id="playlistUri" type="text" placeholder="spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ" />
-  </div>
-
-  <div class="card">
-    <label for="tone">Compliment Vibe / Tone</label>
-    <input id="tone" type="text" placeholder="e.g. Witty, charming, playful, no emojis" />
-  </div>
-
-  <div class="card">
-    <label>Pop-up Check-In Subjects</label>
-    <div class="add-row">
-      <input id="newTopic" type="text" placeholder="e.g. drinking water, stretching, taking meds..." />
-      <button class="btn btn-add" id="addTopicBtn">+ Add</button>
+  <details class="card editor-section">
+    <summary>Spotify Playlist</summary>
+    <div class="section-content">
+      <label for="playlistUri">Spotify Playlist URL or URI</label>
+      <input id="playlistUri" type="text" placeholder="spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ" />
     </div>
-    <div class="item-list" id="topicList"></div>
-  </div>
+  </details>
 
-  <div class="card">
-    <label>Fine-Tuning Notes, Inside Jokes & Examples</label>
-    <div class="add-row">
-      <input id="newNote" type="text" placeholder="Add a fact, rule, or example compliment..." />
-      <button class="btn btn-add" id="addBtn">+ Add</button>
+  <details class="card editor-section" open>
+    <summary>Compliment Vibe / Tone</summary>
+    <div class="section-content">
+      <div class="tag-cloud" id="toneTagCloud" aria-live="polite"></div>
+      <label for="newToneTag">Add vibe tags</label>
+      <div class="add-row">
+        <input id="newToneTag" type="text" placeholder="e.g. Witty, charming, playful..." />
+        <button class="btn btn-add" id="addToneTagBtn" type="button">+ Add</button>
+      </div>
     </div>
-    <div class="item-list" id="noteList"></div>
-  </div>
+  </details>
+
+  <details class="card editor-section">
+    <summary>Pop-up Check-In Subjects</summary>
+    <div class="section-content">
+      <div class="add-row">
+        <input id="newTopic" type="text" placeholder="e.g. drinking water, stretching, taking meds..." />
+        <button class="btn btn-add" id="addTopicBtn" type="button">+ Add</button>
+      </div>
+      <div class="item-list" id="topicList"></div>
+    </div>
+  </details>
+
+  <details class="card editor-section">
+    <summary>Fine-Tuning Notes, Inside Jokes & Examples</summary>
+    <div class="section-content">
+      <div class="add-row">
+        <input id="newNote" type="text" placeholder="Add a fact, rule, or example compliment..." />
+        <button class="btn btn-add" id="addBtn" type="button">+ Add</button>
+      </div>
+      <div class="item-list" id="noteList"></div>
+    </div>
+  </details>
 
   <button class="btn btn-primary" id="saveBtn">Save Dataset</button>
   <div class="status" id="status"></div>
@@ -109,7 +147,8 @@
     const pinInput = document.getElementById('pinInput');
     const lockErr = document.getElementById('lockErr');
     const playlistUriEl = document.getElementById('playlistUri');
-    const toneEl = document.getElementById('tone');
+    const newToneTagEl = document.getElementById('newToneTag');
+    const toneTagCloudEl = document.getElementById('toneTagCloud');
     const newTopicEl = document.getElementById('newTopic');
     const topicListEl = document.getElementById('topicList');
     const newNoteEl = document.getElementById('newNote');
@@ -120,6 +159,7 @@
     const DEFAULT_TOPICS = ["drinking water", "eating something", "going for a walk"];
 
     let activePin = '';
+    let toneTags = [];
     let notes = [];
     let checkinTopics = [];
 
@@ -144,6 +184,38 @@
         return '';
       }
       return '';
+    }
+
+    function renderToneTags() {
+      toneTagCloudEl.innerHTML = '';
+      if (!toneTags.length) {
+        const empty = document.createElement('span');
+        empty.className = 'empty-tags';
+        empty.textContent = 'No vibe tags yet.';
+        toneTagCloudEl.appendChild(empty);
+        return;
+      }
+
+      toneTags.forEach((text, index) => {
+        const tag = document.createElement('span');
+        tag.className = 'tone-tag';
+
+        const label = document.createElement('span');
+        label.textContent = text;
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'tag-remove';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', `Remove ${text}`);
+        remove.onclick = () => {
+          toneTags.splice(index, 1);
+          renderToneTags();
+        };
+
+        tag.append(label, remove);
+        toneTagCloudEl.appendChild(tag);
+      });
     }
 
     function renderTopics() {
@@ -203,11 +275,14 @@
         const data = await res.json();
         activePin = pin;
         playlistUriEl.value = normalizePlaylistUri(data.spotifyPlaylistUri);
-        toneEl.value = data.tone || '';
+        toneTags = typeof data.tone === 'string'
+          ? data.tone.split(',').map(tag => tag.trim()).filter(Boolean)
+          : [];
         notes = Array.isArray(data.notes) ? data.notes : [];
         checkinTopics = Array.isArray(data.checkinTopics) && data.checkinTopics.length
           ? data.checkinTopics
           : [...DEFAULT_TOPICS];
+        renderToneTags();
         renderTopics();
         renderNotes();
         lockScreen.classList.add('hidden');
@@ -218,6 +293,24 @@
 
     document.getElementById('unlockBtn').onclick = unlock;
     pinInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') unlock(); });
+
+    const addToneTag = () => {
+      const newTags = newToneTagEl.value.split(',').map(tag => tag.trim()).filter(Boolean);
+      newTags.forEach((tag) => {
+        if (!toneTags.some(existing => existing.toLowerCase() === tag.toLowerCase())) {
+          toneTags.push(tag);
+        }
+      });
+      newToneTagEl.value = '';
+      renderToneTags();
+    };
+    document.getElementById('addToneTagBtn').onclick = addToneTag;
+    newToneTagEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addToneTag();
+      }
+    });
 
     document.getElementById('addTopicBtn').onclick = () => {
       const val = newTopicEl.value.trim();
@@ -249,7 +342,7 @@
       playlistUriEl.value = normalizedPlaylistUri;
       const payload = {
         spotifyPlaylistUri: normalizedPlaylistUri,
-        tone: toneEl.value.trim(),
+        tone: toneTags.map(tag => tag.trim()).filter(Boolean).join(', '),
         checkinTopics: checkinTopics.map(t => t.trim()).filter(Boolean),
         notes: notes.map(n => n.trim()).filter(Boolean)
       };

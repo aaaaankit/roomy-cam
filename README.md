@@ -185,11 +185,11 @@ Push notifications work as an installed PWA notification flow. They may not be a
 The editor is available at `/dataset.html`. It manages:
 
 - **Spotify** - Sets the playlist played when scanning; connect the account using **Settings** → **API**
-- **Tone** - The style supplied to the compliment prompt
+- **Tone** - Removable tags for the style supplied to the compliment prompt
 - **Check-In Subjects** - Topics randomly selected for care check-ins
 - **Fine-Tuning Notes** - Personalized rules, facts, or examples randomly sampled during compliment generation
 
-The editor sends the PIN in the `x-editor-pin` request header. Saving replaces the `dataset` KV value as JSON.
+Editor sections expand and collapse from their headings to keep the page compact. The editor sends the PIN in the `x-editor-pin` request header. Saving replaces the `dataset` KV value as JSON.
 
 Default data is used when no dataset or selected field is available:
 
