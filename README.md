@@ -16,7 +16,11 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - PIN-protected dataset editor
 - iOS Web Push subscription support
 - Bottom navigation for Home, Camera, Mini Games, and Settings
-- Home and Mini Games include placeholders; the games view has a scrollable list area for future game links
+- Personalized Home greeting and Gemini-generated breakfast, lunch, and dinner suggestions
+- Food preference editor with free-text instructions and dietary, avoidance, cuisine, and cooking-style filters
+- Meal preferences and suggestions cached on the device; suggestions refresh every 30 minutes while Home is open
+- Gluten-free is selected by default; always verify ingredients and allergy safety independently
+- Mini Games has a scrollable list area for future game links
 - Settings tab with persistent notification and Spotify controls
 - Per-device Spotify connect and logout controls
 - Hourly Cloudflare Cron Trigger notifications
@@ -30,9 +34,10 @@ The frontend has no build step or runtime dependencies. Static files are served 
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
 4. If **Play Spotify on scan** is enabled, the Worker starts playback for that device only after Gemini returns a compliment.
 5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the Settings tab offers a link to wake Spotify.
-6. The frontend periodically requests a generated check-in from `POST /api/checkin`.
-7. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
-8. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
+6. The Home tab retrieves the configured greeting name and requests three meal ideas from Gemini using the saved food preferences and filters. Preferences and suggestions are stored in that device's local storage; fresh suggestions are generated on Home entry when the cache is older than 30 minutes and every 30 minutes while Home remains open.
+7. The frontend periodically requests a generated check-in from `POST /api/checkin`.
+8. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
+9. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
 
 ## Repository Structure
 
@@ -177,6 +182,7 @@ Keep `.dev.vars` out of source control. Local camera access also requires a secu
 6. Open the **Settings** tab → **Notifications** and turn on either notification toggle; allow notification permission when prompted.
 7. Open `/dataset.html` and enter `EDITOR_PIN` to customize the playlist and dataset.
 8. Enable **Compliments** separately for random compliment notifications.
+9. Open the **Home** tab to see meal ideas. Use **Edit food preferences** to add free-text preferences and filters; gluten-free is selected by default. Suggestions refresh every 30 minutes while Home is open.
 
 Push notifications work as an installed PWA notification flow. They may not be available in ordinary Safari tabs or unsupported iOS environments.
 
@@ -209,6 +215,8 @@ Default data is used when no dataset or selected field is available:
 
 | Method | Route | Authentication | Description |
 | --- | --- | --- | --- |
+| `GET` | `/api/home` | None | Returns the configured target name for the Home greeting |
+| `POST` | `/api/meal-suggestions` | None | Generates breakfast, lunch, and dinner recipes using `{ "preferences": "...", "filters": { ... } }` |
 | `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>", "deviceId": "<local device ID>", "playSpotify": true }`; playback occurs only after a non-empty Gemini compliment and when enabled |
 | `POST` | `/api/checkin` | None | Generates a JSON check-in question and Yes/No replies |
 | `GET` | `/api/dataset` | `x-editor-pin` | Reads the current dataset |

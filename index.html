@@ -45,6 +45,60 @@
       background: rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.7);
       line-height: 1.5;
     }
+    .meal-section { width: min(100%, 560px); margin: 0 auto; }
+    .meal-section-header { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+    .meal-status { color: rgba(255, 255, 255, 0.62); font-size: 13px; line-height: 1.45; }
+    .meal-cards { display: grid; gap: 12px; }
+    .meal-card {
+      padding: 18px; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 18px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .meal-card h2 { margin-bottom: 10px; color: #b6a2ff; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .meal-card h3 { margin-bottom: 6px; font-size: 18px; line-height: 1.3; }
+    .meal-card > p { color: rgba(255, 255, 255, 0.72); font-size: 14px; line-height: 1.5; }
+    .meal-recipe-details { margin-top: 12px; color: rgba(255, 255, 255, 0.78); font-size: 13px; line-height: 1.5; }
+    .meal-recipe-details summary { color: #fff; cursor: pointer; font-weight: 600; }
+    .meal-recipe-details h4 { margin: 12px 0 5px; font-size: 13px; }
+    .meal-recipe-details ul, .meal-recipe-details ol { padding-left: 20px; }
+    .meal-recipe-details li + li { margin-top: 4px; }
+    .meal-safety-note { width: min(100%, 560px); margin: 16px auto 0; color: rgba(255, 255, 255, 0.5); font-size: 12px; line-height: 1.45; }
+    .meal-modal {
+      position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      background: rgba(0, 0, 0, 0.72);
+    }
+    .meal-dialog {
+      width: min(100%, 720px); max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+      padding: 22px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 22px;
+      background: #19191c; -webkit-overflow-scrolling: touch;
+    }
+    .meal-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .meal-dialog-header h2 { font-size: 21px; }
+    .meal-dialog-close {
+      width: 36px; height: 36px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1);
+      color: #fff; font-size: 23px; cursor: pointer;
+    }
+    .meal-preferences-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; line-height: 1.4; }
+    .meal-preferences-input {
+      display: block; width: 100%; min-height: 100px; resize: vertical; padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px;
+      background: rgba(0, 0, 0, 0.25); color: #fff; font: inherit; font-size: 14px; line-height: 1.45;
+    }
+    .meal-preferences-input:focus-visible, .meal-dialog-close:focus-visible, .meal-dialog-actions button:focus-visible {
+      outline: 2px solid #fff; outline-offset: 3px;
+    }
+    .meal-filter-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+    .meal-filter-group {
+      min-width: 0; padding: 14px; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 14px;
+    }
+    .meal-filter-group legend { padding: 0 5px; color: rgba(255, 255, 255, 0.78); font-size: 13px; font-weight: 600; }
+    .meal-filter-options { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 4px; }
+    .meal-filter-option { display: flex; align-items: center; gap: 9px; color: rgba(255, 255, 255, 0.82); font-size: 13px; line-height: 1.3; }
+    .meal-filter-option input { width: 18px; height: 18px; accent-color: #b6a2ff; }
+    .meal-safety-warning { margin-top: 16px; color: #ffd58a; font-size: 12px; line-height: 1.45; }
+    .meal-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .meal-dialog-actions button { min-height: 42px; padding: 9px 15px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 13px; color: #fff; background: rgba(255, 255, 255, 0.08); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .meal-dialog-actions .save-meal-preferences { border-color: transparent; background: #b6a2ff; color: #18141f; }
     .games-scrollview {
       width: min(100%, 560px); height: calc(100dvh - 190px); min-height: 180px;
       margin: 0 auto; overflow-y: auto; overscroll-behavior: contain;
@@ -154,6 +208,10 @@
     .btn-yes { background: #30d158; color: #000; }
     .btn-no { background: rgba(255, 69, 58, 0.22); color: #ff6961; border: 1px solid rgba(255, 69, 58, 0.4); }
     .btn-ok { background: #0a84ff; color: #fff; width: 100%; }
+    @media (max-width: 480px) {
+      .meal-filter-groups { grid-template-columns: 1fr; }
+      .meal-dialog { padding: 18px; }
+    }
   </style>
 </head>
 <body>
@@ -181,10 +239,34 @@
 
   <section class="tab-view" id="homeView" aria-labelledby="homeTitle" hidden>
     <header class="screen-header">
-      <h1 id="homeTitle">Home</h1>
-      <p>Your Roomy Cam home screen. More features will be added here.</p>
+      <h1 id="homeTitle">Hi <span id="homeTargetName">there</span></h1>
+      <p>Here are a few ideas for what to eat today.</p>
+      <p class="meal-status" id="homeGreetingStatus" aria-live="polite"></p>
     </header>
-    <div class="placeholder-card">Home features are coming soon.</div>
+    <section class="meal-section" aria-label="Meal suggestions">
+      <div class="meal-section-header">
+        <button class="menu-action" id="editMealPreferencesBtn" type="button">Edit food preferences</button>
+        <p class="meal-status" id="mealStatus" aria-live="polite">Meal ideas will appear here.</p>
+      </div>
+      <div class="meal-cards" id="mealCards">
+        <article class="meal-card" data-meal="breakfast">
+          <h2>Breakfast</h2>
+          <h3>Loading meal ideas…</h3>
+          <p>Breakfast suggestions will appear here.</p>
+        </article>
+        <article class="meal-card" data-meal="lunch">
+          <h2>Lunch</h2>
+          <h3>Loading meal ideas…</h3>
+          <p>Lunch suggestions will appear here.</p>
+        </article>
+        <article class="meal-card" data-meal="dinner">
+          <h2>Dinner</h2>
+          <h3>Loading meal ideas…</h3>
+          <p>Dinner suggestions will appear here.</p>
+        </article>
+      </div>
+    </section>
+    <p class="meal-safety-note">AI meal ideas are suggestions, not allergy or medical advice. Always check ingredient labels and preparation conditions.</p>
   </section>
 
   <section class="tab-view" id="gamesView" aria-labelledby="gamesTitle" hidden>
@@ -242,6 +324,23 @@
       <a class="wake-spotify" id="wakeSpotifyBtn" href="https://open.spotify.com/playlist/37i9dQZF1DX8BmpQ9HroVZ" target="_blank" rel="noopener">Tap to Wake Spotify</a>
     </section>
   </section>
+
+  <div class="meal-modal" id="mealPreferencesModal" hidden>
+    <section class="meal-dialog" role="dialog" aria-modal="true" aria-labelledby="mealPreferencesTitle">
+      <header class="meal-dialog-header">
+        <h2 id="mealPreferencesTitle">Food preferences</h2>
+        <button class="meal-dialog-close" id="closeMealPreferencesBtn" type="button" aria-label="Close preferences">&times;</button>
+      </header>
+      <label class="meal-preferences-label" for="mealPreferencesInput">Write down freely what your food preferences are. Gemini will use them to generate breakfast, lunch, and dinner recipes.</label>
+      <textarea class="meal-preferences-input" id="mealPreferencesInput" maxlength="1000" placeholder="For example: I like quick, warm breakfasts and prefer lots of vegetables."></textarea>
+      <div class="meal-filter-groups" id="mealFilterGroups"></div>
+      <p class="meal-safety-warning">For allergies, always verify ingredients and prevent cross-contamination yourself. AI suggestions cannot guarantee food safety.</p>
+      <div class="meal-dialog-actions">
+        <button id="cancelMealPreferencesBtn" type="button">Cancel</button>
+        <button class="save-meal-preferences" id="saveMealPreferencesBtn" type="button">Save preferences</button>
+      </div>
+    </section>
+  </div>
 
   <nav class="bottom-nav" aria-label="Main navigation">
     <button class="nav-item" type="button" data-tab="home" aria-current="false">
@@ -391,7 +490,10 @@
 
     refreshSpotifyState();
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') refreshSpotifyState();
+      if (document.visibilityState === 'visible') {
+        refreshSpotifyState();
+        if (activeTab === 'home') refreshMealSuggestionsIfStale();
+      }
     });
 
     // --- Camera Controls ---
@@ -438,6 +540,284 @@
       startCamera(currentFacingMode === 'environment' ? 'user' : 'environment');
     };
 
+    const FOOD_FILTER_GROUPS = [
+      { key: 'dietary', label: 'Dietary preferences', options: ['Vegetarian', 'Vegan', 'Pescatarian', 'Halal', 'Kosher'] },
+      { key: 'avoid', label: 'Allergies and ingredients to avoid', options: ['Gluten-free', 'Dairy-free', 'Nut-free', 'Egg-free', 'Soy-free', 'Shellfish-free'] },
+      { key: 'cuisines', label: 'Cuisines', options: ['Desi / South Asian', 'East Asian', 'Southeast Asian', 'Middle Eastern', 'Mediterranean', 'European', 'Latin American', 'African'] },
+      { key: 'style', label: 'Cooking preferences', options: ['Quick to make', 'Budget-friendly', 'Mild spice'] }
+    ];
+    const MEAL_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+    const MEAL_RETRY_INTERVAL_MS = 5 * 60 * 1000;
+    const mealPreferencesStorageKey = 'roomy_meal_preferences';
+    const mealCacheStorageKey = 'roomy_meal_suggestions_cache';
+    const mealStatus = document.getElementById('mealStatus');
+    const homeGreetingStatus = document.getElementById('homeGreetingStatus');
+    const homeTargetName = document.getElementById('homeTargetName');
+    const mealCards = document.getElementById('mealCards');
+    const mealPreferencesModal = document.getElementById('mealPreferencesModal');
+    const mealPreferencesInput = document.getElementById('mealPreferencesInput');
+    const mealFilterGroups = document.getElementById('mealFilterGroups');
+    const editMealPreferencesBtn = document.getElementById('editMealPreferencesBtn');
+    let mealRefreshTimer = null;
+    let mealRequestInProgress = false;
+    let mealRefreshQueued = false;
+    let draftMealFilters = null;
+    let mealCache = null;
+
+    function defaultMealFilters() {
+      return Object.fromEntries(FOOD_FILTER_GROUPS.map(({ key }) => [key, key === 'avoid' ? ['Gluten-free'] : []]));
+    }
+
+    function normalizeMealFilters(value) {
+      const defaults = defaultMealFilters();
+      return Object.fromEntries(FOOD_FILTER_GROUPS.map(({ key, options }) => {
+        const selected = Array.isArray(value?.[key]) ? value[key] : defaults[key];
+        return [key, options.filter((option) => selected.includes(option))];
+      }));
+    }
+
+    function readStoredMealPreferences() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(mealPreferencesStorageKey) || 'null');
+        return {
+          preferences: typeof saved?.preferences === 'string' ? saved.preferences.slice(0, 1000) : '',
+          filters: normalizeMealFilters(saved?.filters)
+        };
+      } catch (err) {
+        console.warn('Saved meal preferences could not be read:', err);
+        return { preferences: '', filters: defaultMealFilters() };
+      }
+    }
+
+    function isMealRecipe(value) {
+      return Boolean(value && typeof value.title === 'string' && typeof value.description === 'string'
+        && Array.isArray(value.ingredients) && Array.isArray(value.steps));
+    }
+
+    function readMealCache() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(mealCacheStorageKey) || 'null');
+        const recipes = saved?.recipes;
+        if (!Number.isFinite(saved?.generatedAt)
+          || !['breakfast', 'lunch', 'dinner'].every((meal) => isMealRecipe(recipes?.[meal]))) return null;
+        return saved;
+      } catch (err) {
+        console.warn('Cached meal suggestions could not be read:', err);
+        return null;
+      }
+    }
+
+    const savedMealPreferences = readStoredMealPreferences();
+    let mealPreferences = savedMealPreferences.preferences;
+    let mealFilters = savedMealPreferences.filters;
+    mealCache = readMealCache();
+
+    function appendTextElement(parent, tagName, className, text) {
+      const element = document.createElement(tagName);
+      if (className) element.className = className;
+      element.textContent = text;
+      parent.appendChild(element);
+      return element;
+    }
+
+    function renderMealSuggestions(recipes) {
+      for (const meal of ['breakfast', 'lunch', 'dinner']) {
+        const recipe = recipes?.[meal];
+        const card = mealCards.querySelector(`[data-meal="${meal}"]`);
+        card.replaceChildren();
+        appendTextElement(card, 'h2', '', `${meal[0].toUpperCase()}${meal.slice(1)}`);
+        if (!isMealRecipe(recipe)) {
+          appendTextElement(card, 'h3', '', 'Meal idea unavailable');
+          appendTextElement(card, 'p', '', 'Try refreshing your suggestions.');
+          continue;
+        }
+
+        appendTextElement(card, 'h3', '', recipe.title);
+        appendTextElement(card, 'p', '', recipe.description);
+        const details = document.createElement('details');
+        details.className = 'meal-recipe-details';
+        appendTextElement(details, 'summary', '', 'View ingredients and steps');
+        appendTextElement(details, 'h4', '', 'Ingredients');
+        const ingredients = document.createElement('ul');
+        recipe.ingredients.forEach((ingredient) => appendTextElement(ingredients, 'li', '', ingredient));
+        details.appendChild(ingredients);
+        appendTextElement(details, 'h4', '', 'Preparation');
+        const steps = document.createElement('ol');
+        recipe.steps.forEach((step) => appendTextElement(steps, 'li', '', step));
+        details.appendChild(steps);
+        card.appendChild(details);
+      }
+    }
+
+    function mealUpdateLabel(generatedAt) {
+      return `Updated ${new Date(generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. New ideas refresh every 30 minutes.`;
+    }
+
+    function scheduleMealRefresh(delay) {
+      clearTimeout(mealRefreshTimer);
+      mealRefreshTimer = null;
+      if (activeTab !== 'home') return;
+      mealRefreshTimer = setTimeout(() => {
+        if (activeTab === 'home' && document.visibilityState === 'visible') {
+          generateMealSuggestions();
+        }
+      }, Math.max(1000, delay));
+    }
+
+    async function generateMealSuggestions() {
+      if (activeTab !== 'home') return;
+      if (mealRequestInProgress) {
+        mealRefreshQueued = true;
+        return;
+      }
+      mealRequestInProgress = true;
+      mealStatus.textContent = mealCache ? 'Refreshing your meal ideas…' : 'Generating your meal ideas…';
+
+      try {
+        const response = await fetch('/api/meal-suggestions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preferences: mealPreferences, filters: mealFilters })
+        });
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error('The meal suggestions service returned an unreadable response.');
+        }
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+        if (!['breakfast', 'lunch', 'dinner'].every((meal) => isMealRecipe(data.recipes?.[meal]))) {
+          throw new Error('The meal suggestions service returned incomplete recipes.');
+        }
+
+        mealCache = { generatedAt: Date.now(), recipes: data.recipes };
+        renderMealSuggestions(mealCache.recipes);
+        mealStatus.textContent = mealUpdateLabel(mealCache.generatedAt);
+        try {
+          localStorage.setItem(mealCacheStorageKey, JSON.stringify(mealCache));
+        } catch (err) {
+          console.error('Meal suggestions could not be cached:', err);
+          mealStatus.textContent += ' They could not be saved on this device.';
+        }
+        scheduleMealRefresh(MEAL_REFRESH_INTERVAL_MS);
+      } catch (err) {
+        console.error('Meal suggestions request failed:', err);
+        mealStatus.textContent = `Could not update meal ideas: ${err.message}`;
+        scheduleMealRefresh(MEAL_RETRY_INTERVAL_MS);
+      } finally {
+        mealRequestInProgress = false;
+        if (mealRefreshQueued && activeTab === 'home') {
+          mealRefreshQueued = false;
+          generateMealSuggestions();
+        }
+      }
+    }
+
+    function refreshMealSuggestionsIfStale() {
+      if (activeTab !== 'home') return;
+      if (mealRefreshQueued) {
+        mealRefreshQueued = false;
+        generateMealSuggestions();
+        return;
+      }
+      if (mealCache) {
+        renderMealSuggestions(mealCache.recipes);
+        mealStatus.textContent = mealUpdateLabel(mealCache.generatedAt);
+        const remaining = MEAL_REFRESH_INTERVAL_MS - (Date.now() - mealCache.generatedAt);
+        if (remaining > 0) {
+          scheduleMealRefresh(remaining);
+          return;
+        }
+      }
+      generateMealSuggestions();
+    }
+
+    async function loadHomeTargetName() {
+      try {
+        const response = await fetch('/api/home');
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+        if (typeof data.targetName !== 'string' || !data.targetName.trim()) {
+          throw new Error('The configured name is unavailable.');
+        }
+        homeTargetName.textContent = data.targetName.trim();
+        homeGreetingStatus.textContent = '';
+      } catch (err) {
+        console.error('Home greeting could not be loaded:', err);
+        homeGreetingStatus.textContent = 'Your name could not be loaded right now.';
+      }
+    }
+
+    function renderMealFilterGroups(filters) {
+      mealFilterGroups.replaceChildren();
+      FOOD_FILTER_GROUPS.forEach(({ key, label, options }, groupIndex) => {
+        const fieldset = document.createElement('fieldset');
+        fieldset.className = 'meal-filter-group';
+        appendTextElement(fieldset, 'legend', '', label);
+        const optionContainer = document.createElement('div');
+        optionContainer.className = 'meal-filter-options';
+        options.forEach((option, optionIndex) => {
+          const optionLabel = document.createElement('label');
+          optionLabel.className = 'meal-filter-option';
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.id = `meal-filter-${groupIndex}-${optionIndex}`;
+          checkbox.checked = filters[key].includes(option);
+          checkbox.addEventListener('change', () => {
+            if (checkbox.checked && !draftMealFilters[key].includes(option)) draftMealFilters[key].push(option);
+            if (!checkbox.checked) draftMealFilters[key] = draftMealFilters[key].filter((value) => value !== option);
+          });
+          optionLabel.append(checkbox, document.createTextNode(option));
+          optionContainer.appendChild(optionLabel);
+        });
+        fieldset.appendChild(optionContainer);
+        mealFilterGroups.appendChild(fieldset);
+      });
+    }
+
+    function openMealPreferences() {
+      draftMealFilters = Object.fromEntries(Object.entries(mealFilters).map(([key, values]) => [key, [...values]]));
+      mealPreferencesInput.value = mealPreferences;
+      renderMealFilterGroups(draftMealFilters);
+      mealPreferencesModal.hidden = false;
+      mealPreferencesInput.focus();
+    }
+
+    function closeMealPreferences() {
+      mealPreferencesModal.hidden = true;
+      draftMealFilters = null;
+      editMealPreferencesBtn.focus();
+    }
+
+    editMealPreferencesBtn.addEventListener('click', openMealPreferences);
+    document.getElementById('closeMealPreferencesBtn').addEventListener('click', closeMealPreferences);
+    document.getElementById('cancelMealPreferencesBtn').addEventListener('click', closeMealPreferences);
+    mealPreferencesModal.addEventListener('click', (event) => {
+      if (event.target === mealPreferencesModal) closeMealPreferences();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !mealPreferencesModal.hidden) closeMealPreferences();
+    });
+    document.getElementById('saveMealPreferencesBtn').addEventListener('click', () => {
+      const nextPreferences = mealPreferencesInput.value.trim().slice(0, 1000);
+      const nextFilters = normalizeMealFilters(draftMealFilters);
+      try {
+        localStorage.setItem(mealPreferencesStorageKey, JSON.stringify({
+          preferences: nextPreferences,
+          filters: nextFilters
+        }));
+      } catch (err) {
+        console.error('Meal preferences could not be saved:', err);
+        mealStatus.textContent = 'Could not save your food preferences on this device.';
+        closeMealPreferences();
+        return;
+      }
+      mealPreferences = nextPreferences;
+      mealFilters = nextFilters;
+      closeMealPreferences();
+      generateMealSuggestions();
+    });
+
     const pageViews = { home: homeView, camera: cameraView, games: gamesView, settings: settingsView };
     function navigateToTab(tab) {
       if (!pageViews[tab] || tab === activeTab) return;
@@ -457,8 +837,17 @@
           currentCheckin = null;
           scheduleNextCheckin();
         }
-      } else if (tab === 'camera') {
+      }
+      if (previousTab === 'home') {
+        clearTimeout(mealRefreshTimer);
+        mealRefreshTimer = null;
+      }
+      if (tab === 'camera') {
         startCamera(currentFacingMode);
+      }
+      if (tab === 'home') {
+        loadHomeTargetName();
+        refreshMealSuggestionsIfStale();
       }
       if (tab === 'settings') refreshSpotifyState();
     }
