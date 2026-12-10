@@ -24,6 +24,28 @@
 
   const COLORS = ["#55e7ff", "#ff62cb", "#ffd75e", "#8bff89"];
   const COLOR_NAMES = ["CYAN", "PINK", "YELLOW", "GREEN"];
+  const GAME_SKINS = {
+    "pop-lock": { top: "#10122f", bottom: "#54224e", scene: "vault", accent: "#b6a2ff" },
+    "stack-tower": { top: "#172c58", bottom: "#ef8a72", scene: "city", accent: "#55e7ff" },
+    "orbit-hopper": { top: "#090d25", bottom: "#31164e", scene: "space", accent: "#a78bfa" },
+    "pin-wheel": { top: "#271237", bottom: "#090a20", scene: "neon", accent: "#ff62cb" },
+    "color-switch": { top: "#10254b", bottom: "#401d55", scene: "arcade", accent: "#ffd75e" },
+    "micro-flappy": { top: "#51c8f2", bottom: "#d9f6be", scene: "sky", accent: "#8bff89" },
+    "bridge-builder": { top: "#3d3273", bottom: "#f49b67", scene: "canyon", accent: "#ffd75e" },
+    "mini-putt": { top: "#124c60", bottom: "#1d7b50", scene: "turf", accent: "#8bff89" },
+    "risky-inflate": { top: "#222941", bottom: "#10121e", scene: "vault", accent: "#ff62cb" },
+    "wave-glider": { top: "#0d4169", bottom: "#13a7bd", scene: "ocean", accent: "#55e7ff" },
+    "neon-slicer": { top: "#160c35", bottom: "#521956", scene: "neon", accent: "#ff62cb" },
+    "sand-funnel": { top: "#773f4b", bottom: "#f2af62", scene: "desert", accent: "#ffd75e" },
+    "ice-slide": { top: "#0b3859", bottom: "#7bd9ec", scene: "ice", accent: "#b8f5ff" },
+    "2048-sprint": { top: "#422a46", bottom: "#b65f47", scene: "pixel", accent: "#ffd75e" },
+    "bullet-dodge": { top: "#080d28", bottom: "#211857", scene: "space", accent: "#55e7ff" },
+    "odd-shade": { top: "#351947", bottom: "#121e4a", scene: "arcade", accent: "#ff62cb" },
+    "stroop-trap": { top: "#23154a", bottom: "#0f1835", scene: "neon", accent: "#ffd75e" },
+    "grid-memory": { top: "#102442", bottom: "#21145a", scene: "space", accent: "#b6a2ff" },
+    "speedrun-16": { top: "#14243b", bottom: "#25395b", scene: "blueprint", accent: "#55e7ff" },
+    "safe-cracker": { top: "#131827", bottom: "#30304b", scene: "vault", accent: "#ffd75e" }
+  };
   const randomInt = (max) => Math.floor(Math.random() * max);
   const randomBetween = (min, max) => min + Math.random() * (max - min);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -48,6 +70,7 @@
       const slide = createElement("article", "game-slide");
       slide.dataset.gameId = game.id;
       slide.setAttribute("aria-label", `${game.title} game`);
+      slide.style.setProperty("--game-accent", GAME_SKINS[game.id].accent);
 
       const header = createElement("header", "game-slide-header");
       header.append(
@@ -146,6 +169,41 @@
     let previousFrame = startedAt;
     let lastHudAt = 0;
     let running = true;
+    const particles = [];
+
+    function burst(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = randomBetween(0, TAU);
+        const speed = randomBetween(45, 170);
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: randomBetween(0.35, 0.8),
+          size: randomBetween(2, 5),
+          color
+        });
+      }
+    }
+
+    function updateParticles(delta) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const particle = particles[i];
+        particle.x += particle.vx * delta;
+        particle.y += particle.vy * delta;
+        particle.vy += 90 * delta;
+        particle.life -= delta;
+        if (particle.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawParticles() {
+      particles.forEach((particle) => {
+        context.globalAlpha = clamp(particle.life / 0.8, 0, 1);
+        drawCircle(context, particle.x, particle.y, particle.size, particle.color);
+      });
+      context.globalAlpha = 1;
+    }
 
     function finishRound(message) {
       if (!running) return;
@@ -165,7 +223,9 @@
     function handlePointer(method, event) {
       if (!running || typeof game[method] !== "function") return;
       const point = pointFromEvent(event);
+      const oldScore = game.score;
       const result = game[method](point, event, performance.now());
+      if (game.score > oldScore) burst(point.x, point.y, GAME_SKINS[panel.game.id].accent, 18);
       if (result) finishRound(result);
       panel.score.textContent = `Score ${game.score}`;
     }
@@ -199,9 +259,14 @@
       const delta = Math.min(0.04, (now - previousFrame) / 1000);
       previousFrame = now;
       const timeLeft = Math.max(0, panel.game.duration - elapsed / 1000);
+      const oldScore = game.score;
       const outcome = game.update(delta, elapsed, now);
+      if (game.score > oldScore) burst(randomBetween(width * 0.35, width * 0.75), height * 0.3, GAME_SKINS[panel.game.id].accent, 8);
+      updateParticles(delta);
       context.clearRect(0, 0, width, height);
+      drawGameBackdrop(context, panel.game.id, width, height, elapsed);
       game.draw(context, width, height, elapsed, now);
+      drawParticles();
       if (now - lastHudAt > 120) {
         panel.score.textContent = `Score ${game.score}`;
         panel.timer.textContent = `${timeLeft.toFixed(1)}s`;
@@ -267,10 +332,13 @@
         target = (target + randomBetween(1.0, 2.5)) % TAU;
         if (model.score >= 8) return "Nice! Lock popped.";
       };
-      model.draw = (ctx) => {
-        drawRing(ctx, cx, cy, Math.min(width, height) * 0.29, "#35354c");
-        drawDotAt(ctx, cx, cy, Math.min(width, height) * 0.29, target, "#b6a2ff", 11);
-        drawNeedle(ctx, cx, cy, Math.min(width, height) * 0.29, angle, "#fff");
+      model.draw = (ctx, _, __, elapsed) => {
+        const radius = Math.min(width, height) * 0.29;
+        drawRing(ctx, cx, cy, radius, "rgba(222,221,255,0.44)", 13);
+        drawDialTicks(ctx, cx, cy, radius + 16, 36, elapsed / 3500);
+        drawDotAt(ctx, cx, cy, radius, target, "#b6a2ff", 11 + Math.sin(elapsed / 90) * 2);
+        drawNeedle(ctx, cx, cy, radius, angle, "#fff");
+        drawCircle(ctx, cx, cy, 19, "#f2eaff", "#b6a2ff", 3);
       };
     } else if (id === "stack-tower") {
       const baseY = height * 0.76;
@@ -297,6 +365,11 @@
         const blockHeight = 24;
         drawRect(ctx, baseX, baseY, blockWidth, blockHeight, "#b6a2ff");
         drawRect(ctx, blockX, baseY - blockHeight - 4, blockWidth, blockHeight, "#55e7ff");
+        for (let i = 1; i < 5; i++) {
+          const x = baseX + (blockWidth / 5) * i;
+          if (x < baseX + blockWidth - 4) drawLine(ctx, x, baseY + 4, x, baseY + blockHeight - 4, "rgba(255,255,255,0.24)", 1);
+        }
+        drawLine(ctx, blockX + 6, baseY - blockHeight - 2, blockX + blockWidth - 6, baseY - blockHeight - 2, "rgba(255,255,255,0.5)", 2);
         drawText(ctx, "DROP", cx, height * 0.24, 15, "#fff");
       };
     } else if (id === "orbit-hopper") {
@@ -312,11 +385,13 @@
         speed += 0.18;
         if (model.score >= 6) return "Nice! Orbit complete.";
       };
-      model.draw = (ctx) => {
-        drawRing(ctx, cx, cy, radius, "#45455d");
-        drawDotAt(ctx, cx, cy, radius, target, "#b6a2ff", 13);
-        drawDotAt(ctx, cx, cy, radius, angle, "#55e7ff", 9);
-        drawCircle(ctx, cx, cy, 15, "#fff");
+      model.draw = (ctx, _, __, elapsed) => {
+        drawRing(ctx, cx, cy, radius, "rgba(131,156,255,0.36)", 2);
+        drawDotAt(ctx, cx, cy, radius, target, "#b6a2ff", 14 + Math.sin(elapsed / 100) * 2);
+        drawDotAt(ctx, cx, cy, radius, angle, "#55e7ff", 10);
+        drawCircle(ctx, cx, cy, 27, "#8679ce");
+        drawCircle(ctx, cx, cy, 19, "#362c70");
+        drawRing(ctx, cx, cy, radius * 0.58, "rgba(85,231,255,0.35)", 1);
       };
     } else if (id === "pin-wheel") {
       let angle = 0;
@@ -329,16 +404,18 @@
         model.score += 1;
         if (model.score >= 8) return "Nice! Wheel cleared.";
       };
-      model.draw = (ctx) => {
-        drawCircle(ctx, cx, cy, radius, "#ff62cb");
-        drawText(ctx, "SPIN", cx, cy + 6, 16, "#190d18");
+      model.draw = (ctx, _, __, elapsed) => {
+        drawPinwheel(ctx, cx, cy, radius, angle, elapsed);
+        drawText(ctx, "SPIN", cx, cy + 6, 13, "#261635");
         pins.forEach((pin) => drawPin(ctx, cx, cy, radius + 24, pin, "#fff"));
         drawPin(ctx, cx, cy, radius + 24, angle, "#ffd75e");
       };
     } else if (id === "color-switch") {
       let ballColor = randomInt(COLORS.length);
       let gateColor = randomInt(COLORS.length);
-      model.update = () => null;
+      let rotation = 0;
+      let ballPhase = 0;
+      model.update = (delta) => { rotation += delta * 0.8; ballPhase += delta * 2.4; };
       model.pointerDown = () => {
         if (ballColor !== gateColor) return "Wrong color.";
         model.score += 1;
@@ -346,9 +423,12 @@
         gateColor = randomInt(COLORS.length);
         if (model.score % 2 === 0) ballColor = randomInt(COLORS.length);
       };
-      model.draw = (ctx) => {
-        drawRing(ctx, cx, cy, Math.min(width, height) * 0.3, COLORS[gateColor], 13);
-        drawCircle(ctx, cx, cy, 33, COLORS[ballColor]);
+      model.draw = (ctx, _, __, elapsed) => {
+        const radius = Math.min(width, height) * 0.3;
+        drawColorGate(ctx, cx, cy, radius, rotation, gateColor, elapsed);
+        const ballY = cy + Math.sin(ballPhase) * 9;
+        drawCircle(ctx, cx, ballY, 37, COLORS[ballColor], "rgba(255,255,255,0.75)", 3);
+        drawCircle(ctx, cx - 10, ballY - 11, 7, "rgba(255,255,255,0.75)");
         drawText(ctx, COLOR_NAMES[gateColor], cx, height * 0.17, 15, COLORS[gateColor]);
       };
     } else if (id === "micro-flappy") {
@@ -380,20 +460,20 @@
             obstacle.passed = true;
             model.score += 1;
           }
-          if (obstacle.x < birdX + 16 && obstacle.x + 36 > birdX - 16
+          if (obstacle.x < birdX + 16 && obstacle.x + 38 > birdX - 16
             && (y < obstacle.gapY - gapHalf || y > obstacle.gapY + gapHalf)) return "Hit a pipe.";
         }
         obstacles = obstacles.filter((obstacle) => obstacle.x > -45);
         if (twist !== 2 && (y < 12 || y > height - 12)) return "You flew out of bounds.";
       };
       model.pointerDown = () => { velocity = flapVelocity; };
-      model.draw = (ctx) => {
+      model.draw = (ctx, _, __, elapsed) => {
         obstacles.forEach((obstacle) => {
-          drawRect(ctx, obstacle.x, 0, 36, obstacle.gapY - gapHalf, "#8bff89");
-          drawRect(ctx, obstacle.x, obstacle.gapY + gapHalf, 36, height, "#8bff89");
+          drawFlappyPipe(ctx, obstacle.x, 0, 38, obstacle.gapY - gapHalf, true);
+          drawFlappyPipe(ctx, obstacle.x, obstacle.gapY + gapHalf, 38, height - obstacle.gapY - gapHalf, false);
         });
-        drawCircle(ctx, birdX, y, 14, "#ffd75e");
-        drawText(ctx, twistLabel, cx, height * 0.16, 11, "#b6a2ff");
+        drawBird(ctx, birdX, y, elapsed, velocity);
+        drawText(ctx, twistLabel, cx, height * 0.16, 11, "#35684e");
       };
     } else if (id === "bridge-builder") {
       let holding = false;
@@ -420,10 +500,19 @@
       };
       model.draw = (ctx) => {
         const y = height * 0.74;
-        drawRect(ctx, startX, y, platformWidth, 24, "#55e7ff");
-        drawRect(ctx, platformX, y, platformWidth, 24, "#b6a2ff");
-        if (holding) drawRect(ctx, startX + platformWidth - 3, y - holdTime * width * 0.62, 6, holdTime * width * 0.62, "#ffd75e");
-        drawCircle(ctx, startX + platformWidth / 2, y - 14, 10, "#fff");
+        const platformGradient = ctx.createLinearGradient(0, y, 0, y + 24);
+        platformGradient.addColorStop(0, "#83f2ff");
+        platformGradient.addColorStop(1, "#2777a1");
+        drawRect(ctx, startX, y, platformWidth, 24, platformGradient, "rgba(255,255,255,0.65)", 1);
+        const targetGradient = ctx.createLinearGradient(0, y, 0, y + 24);
+        targetGradient.addColorStop(0, "#d4c8ff");
+        targetGradient.addColorStop(1, "#7257be");
+        drawRect(ctx, platformX, y, platformWidth, 24, targetGradient, "rgba(255,255,255,0.5)", 1);
+        if (holding) {
+          const bridgeHeight = holdTime * width * 0.62;
+          drawRect(ctx, startX + platformWidth - 3, y - bridgeHeight, 6, bridgeHeight, "#ffd75e", "#fff4c4", 1);
+        }
+        drawGlossyCircle(ctx, startX + platformWidth / 2, y - 14, 10, "#fff", "#fff");
       };
     } else if (id === "mini-putt") {
       let ball = { x: width * 0.2, y: height * 0.74 };
@@ -431,26 +520,54 @@
       let downPoint = null;
       let aimPoint = null;
       let strokes = 0;
-      model.update = () => null;
-      model.pointerDown = (point) => { downPoint = point; aimPoint = point; };
-      model.pointerMove = (point) => { if (downPoint) aimPoint = point; };
-      model.pointerUp = (point) => {
-        if (!downPoint) return;
-        const dx = (downPoint.x - point.x) * 1.35;
-        const dy = (downPoint.y - point.y) * 1.35;
-        downPoint = null;
-        aimPoint = null;
-        ball = { x: clamp(ball.x + dx, 15, width - 15), y: clamp(ball.y + dy, 15, height - 15) };
-        strokes += 1;
+      let movingShot = null;
+      model.update = (delta) => {
+        if (!movingShot) return;
+        movingShot.progress = Math.min(1, movingShot.progress + delta / movingShot.duration);
+        const eased = 1 - Math.pow(1 - movingShot.progress, 3);
+        ball.x = movingShot.from.x + (movingShot.to.x - movingShot.from.x) * eased;
+        ball.y = movingShot.from.y + (movingShot.to.y - movingShot.from.y) * eased;
+        if (movingShot.progress < 1) return;
+        movingShot = null;
         if (Math.hypot(ball.x - hole.x, ball.y - hole.y) < 38) return "Nice! Putt sunk.";
         if (strokes >= 3) return "Three putts. Hole missed.";
         ball = { x: width * 0.2, y: height * 0.74 };
       };
-      model.draw = (ctx) => {
-        drawCircle(ctx, hole.x, hole.y, 23, "#101018", "#8bff89", 4);
-        drawCircle(ctx, ball.x, ball.y, 12, "#fff");
-        if (downPoint && aimPoint) {
+      model.pointerDown = (point) => {
+        if (movingShot) return;
+        downPoint = point;
+        aimPoint = point;
+      };
+      model.pointerMove = (point) => { if (downPoint) aimPoint = point; };
+      model.pointerUp = (point) => {
+        if (!downPoint || movingShot) return;
+        const dx = (downPoint.x - point.x) * 1.35;
+        const dy = (downPoint.y - point.y) * 1.35;
+        downPoint = null;
+        aimPoint = null;
+        strokes += 1;
+        const destination = { x: clamp(ball.x + dx, 15, width - 15), y: clamp(ball.y + dy, 15, height - 15) };
+        movingShot = {
+          from: { ...ball },
+          to: destination,
+          progress: 0,
+          duration: clamp(Math.hypot(dx, dy) / 420, 0.28, 1.1)
+        };
+      };
+      model.draw = (ctx, _, __, elapsed) => {
+        drawCircle(ctx, hole.x, hole.y, 23 + Math.sin(elapsed / 140) * 1.5, "#101018", "#8bff89", 4);
+        drawLine(ctx, hole.x, hole.y - 22, hole.x, hole.y - 70, "#fff", 2);
+        drawRect(ctx, hole.x, hole.y - 70, 22, 14, "#ff62cb");
+        drawCircle(ctx, ball.x, ball.y + 8, 15, "rgba(0,0,0,0.28)");
+        drawCircle(ctx, ball.x, ball.y, 12, "#fff", "rgba(214,240,255,0.9)", 2);
+        drawCircle(ctx, ball.x - 3, ball.y - 4, 3, "rgba(255,255,255,0.9)");
+        if (downPoint && aimPoint && !movingShot) {
           drawDottedLine(ctx, ball.x, ball.y, ball.x + (downPoint.x - aimPoint.x), ball.y + (downPoint.y - aimPoint.y), "#ffd75e", 3);
+          for (let i = 1; i < 6; i++) {
+            const trailX = ball.x + (downPoint.x - aimPoint.x) * i * 0.2;
+            const trailY = ball.y + (downPoint.y - aimPoint.y) * i * 0.2;
+            drawCircle(ctx, trailX, trailY, 2.2, "#fff7cd");
+          }
           drawText(ctx, `SHOT ${strokes + 1}/3`, cx, height * 0.19, 14, "#fff");
         }
       };
@@ -469,12 +586,31 @@
         inflation = 0.12;
         limit = randomBetween(0.66, 0.9);
       };
-      model.draw = (ctx) => {
-        drawRect(ctx, cx - 52, height * 0.19, 104, height * 0.62, "#25253a", "#77778e", 2);
-        for (let i = 0; i < 7; i++) drawText(ctx, "▲", cx - 41 + i * 14, height * 0.24, 12, "#ff6961");
-        drawCircle(ctx, cx, height * 0.65, 24 + inflation * 75, "#ff62cb");
+      model.draw = (ctx, _, __, elapsed) => {
+        const cageX = cx - 52;
+        const cageY = height * 0.19;
+        const cageHeight = height * 0.62;
+        drawRect(ctx, cageX, cageY, 104, cageHeight, "rgba(25,28,47,0.42)", "rgba(208,220,255,0.7)", 2);
+        for (let i = 0; i < 7; i++) {
+          const x = cx - 41 + i * 14;
+          ctx.beginPath();
+          ctx.moveTo(x - 5, cageY + 13);
+          ctx.lineTo(x, cageY + 3);
+          ctx.lineTo(x + 5, cageY + 13);
+          ctx.closePath();
+          ctx.fillStyle = "#ff6961";
+          ctx.fill();
+          drawLine(ctx, x, cageY + 13, x, cageY + 21, "rgba(255,111,113,0.65)", 2);
+        }
+        for (let x = cageX + 16; x < cageX + 104; x += 22) {
+          drawLine(ctx, x, cageY + 25, x, cageY + cageHeight, "rgba(198,213,255,0.21)", 1);
+        }
+        const balloonRadius = 24 + inflation * 75;
+        drawLine(ctx, cx, height * 0.65 + balloonRadius * 0.86, cx, height * 0.85, "rgba(255,214,234,0.85)", 1.5);
+        drawGlossyCircle(ctx, cx, height * 0.65, balloonRadius, "#ff62cb", "#ffd9ee");
         drawRect(ctx, cx - 54, height * 0.85, 108, 8, "#4a4a60");
         drawRect(ctx, cx - 54, height * 0.85, 108 * Math.min(1, inflation), 8, "#b6a2ff");
+        drawText(ctx, holding ? "HOLD" : "RELEASE", cx, height * 0.91, 11, "#fff");
       };
     } else if (id === "wave-glider") {
       let y = height * 0.5;
@@ -497,14 +633,19 @@
       };
       model.pointerDown = () => { holding = true; };
       model.pointerUp = () => { holding = false; };
-      model.draw = (ctx) => {
-        drawCircle(ctx, playerX, y, 14, "#55e7ff");
-        drawCircle(ctx, ringX, ringY, 24, "transparent", "#ffd75e", 6);
+      model.draw = (ctx, _, __, elapsed) => {
+        drawLine(ctx, playerX - 18, y + Math.sin(elapsed / 90) * 4, playerX - 64, y + Math.sin(elapsed / 90 + 1) * 13, "rgba(85,231,255,0.25)", 10);
+        drawLine(ctx, playerX - 14, y, playerX - 48, y + Math.sin(elapsed / 90 + 1) * 8, "#55e7ff", 3);
+        drawCircle(ctx, ringX, ringY, 31 + Math.sin(elapsed / 120) * 3, "transparent", "#ffd75e", 5);
+        drawCircle(ctx, ringX, ringY, 18, "rgba(255,215,94,0.18)");
+        drawCircle(ctx, playerX, y, 16, "#55e7ff", "#d5ffff", 2);
+        drawCircle(ctx, playerX - 4, y - 5, 5, "rgba(255,255,255,0.8)");
       };
     } else if (id === "neon-slicer") {
       let shapes = [];
       let spawn = 0;
       let previous = null;
+      let trail = [];
       model.update = (delta) => {
         spawn -= delta;
         if (spawn <= 0) {
@@ -514,7 +655,7 @@
         shapes.forEach((shape) => { shape.y -= shape.vy * delta; });
         shapes = shapes.filter((shape) => shape.y > -35);
       };
-      model.pointerDown = (point) => { previous = point; };
+      model.pointerDown = (point) => { previous = point; trail = [point]; };
       model.pointerMove = (point) => {
         if (!previous) return;
         for (const shape of [...shapes]) {
@@ -525,10 +666,17 @@
           }
         }
         previous = point;
+        trail.push(point);
+        if (trail.length > 10) trail.shift();
       };
-      model.pointerUp = () => { previous = null; };
-      model.draw = (ctx) => {
-        shapes.forEach((shape) => drawCircle(ctx, shape.x, shape.y, shape.r, shape.bomb ? "#ff4f63" : "#55e7ff"));
+      model.pointerUp = () => { previous = null; trail = []; };
+      model.draw = (ctx, _, __, elapsed) => {
+        shapes.forEach((shape) => drawSliceShape(ctx, shape.x, shape.y, shape.r, shape.bomb, elapsed));
+        for (let i = 1; i < trail.length; i++) {
+          ctx.globalAlpha = i / trail.length;
+          drawLine(ctx, trail[i - 1].x, trail[i - 1].y, trail[i].x, trail[i].y, "#e5ffff", Math.max(1, i / 2));
+        }
+        ctx.globalAlpha = 1;
       };
     } else if (id === "sand-funnel") {
       const lines = [];
@@ -584,10 +732,22 @@
       };
       model.pointerMove = (point) => { if (drawing) drawing.b = point; };
       model.pointerUp = () => { drawing = null; };
-      model.draw = (ctx) => {
-        lines.forEach((line) => drawLine(ctx, line.a.x, line.a.y, line.b.x, line.b.y, "#b6a2ff", 4));
-        buckets.forEach((bucket) => drawLine(ctx, bucket.x, bucket.y, bucket.x + bucket.width, bucket.y, bucket.color, 6));
-        particles.forEach((particle) => drawCircle(ctx, particle.x, particle.y, 5, sandColors[particle.colorIndex]));
+      model.draw = (ctx, _, __, elapsed) => {
+        lines.forEach((line) => {
+          drawLine(ctx, line.a.x, line.a.y, line.b.x, line.b.y, "#d4c8ff", 7);
+          drawLine(ctx, line.a.x, line.a.y - 2, line.b.x, line.b.y - 2, "rgba(255,255,255,0.65)", 1.5);
+        });
+        buckets.forEach((bucket) => {
+          drawRect(ctx, bucket.x, bucket.y, bucket.width, height * 0.12, "rgba(30,26,38,0.58)", bucket.color, 3);
+          drawLine(ctx, bucket.x + 5, bucket.y + 8, bucket.x + bucket.width - 5, bucket.y + 8, bucket.color, 3);
+          for (let i = 0; i < 3; i++) {
+            drawCircle(ctx, bucket.x + 8 + ((elapsed / 30 + i * 23) % Math.max(1, bucket.width - 16)), bucket.y - 5, 2, bucket.color);
+          }
+        });
+        particles.forEach((particle) => {
+          drawCircle(ctx, particle.x, particle.y, 7, `${sandColors[particle.colorIndex]}66`);
+          drawGlossyCircle(ctx, particle.x, particle.y, 4.5, sandColors[particle.colorIndex], "#fff8de");
+        });
       };
     } else if (id === "ice-slide") {
       const size = 5;
@@ -627,7 +787,7 @@
         if (key === "ArrowUp") return slide(0, -1);
         if (key === "ArrowDown") return slide(0, 1);
       };
-      model.draw = (ctx) => {
+      model.draw = (ctx, _, __, elapsed) => {
         const cell = Math.min(width / 5.7, height / 5.7);
         const originX = (width - cell * size) / 2;
         const originY = (height - cell * size) / 2;
@@ -636,8 +796,13 @@
           const px = originX + x * cell;
           const py = originY + y * cell;
           const fill = walls.has(index) ? "#45455d" : visited.has(index) ? "#8bff89" : "#222238";
-          drawRect(ctx, px + 3, py + 3, cell - 6, cell - 6, fill);
-          if (position.x === x && position.y === y) drawCircle(ctx, px + cell / 2, py + cell / 2, cell * 0.25, "#55e7ff");
+          drawRect(ctx, px + 3, py + 3, cell - 6, cell - 6, fill, walls.has(index) ? "#717188" : "rgba(255,255,255,0.16)", 1);
+          if (visited.has(index) && !walls.has(index)) {
+            ctx.globalAlpha = 0.3 + (Math.sin(elapsed / 180 + index) + 1) * 0.1;
+            drawCircle(ctx, px + cell / 2, py + cell / 2, cell * 0.16, "#fff");
+            ctx.globalAlpha = 1;
+          }
+          if (position.x === x && position.y === y) drawGlossyCircle(ctx, px + cell / 2, py + cell / 2, cell * 0.25, "#55e7ff", "#e7ffff");
         }
       };
     } else if (id === "2048-sprint") {
@@ -696,7 +861,7 @@
         ArrowLeft: () => move("left"), ArrowRight: () => move("right"),
         ArrowUp: () => move("up"), ArrowDown: () => move("down")
       }[key]?.());
-      model.draw = (ctx) => {
+      model.draw = (ctx, _, __, elapsed) => {
         const cell = Math.min(width / 4.7, height / 4.7);
         const gap = 7;
         const side = cell * 4 + gap * 3;
@@ -706,7 +871,14 @@
           const value = board[y][x];
           const xPos = x0 + x * (cell + gap);
           const yPos = y0 + y * (cell + gap);
-          drawRect(ctx, xPos, yPos, cell, cell, value ? `hsl(${Math.min(280, 35 + Math.log2(value) * 26)} 75% 58%)` : "#242438");
+          const tileColor = value ? `hsl(${Math.min(280, 35 + Math.log2(value) * 26)} 75% 58%)` : "#242438";
+          drawRect(ctx, xPos, yPos, cell, cell, tileColor, value ? "rgba(255,255,255,0.4)" : "rgba(255,255,255,0.09)", 1);
+          if (value) drawLine(ctx, xPos + 8, yPos + 5, xPos + cell - 8, yPos + 5, "rgba(255,255,255,0.28)", 2);
+          if (value && value >= 32) {
+            ctx.globalAlpha = 0.16 + (Math.sin(elapsed / 150) + 1) * 0.12;
+            drawCircle(ctx, xPos + cell * 0.8, yPos + cell * 0.2, 5, "#fff");
+            ctx.globalAlpha = 1;
+          }
           if (value) drawText(ctx, String(value), xPos + cell / 2, yPos + cell / 2 + 6, Math.min(25, cell * 0.35), "#17131f");
         }
       };
@@ -734,9 +906,12 @@
         ship.y = clamp(point.y, height * 0.35, height - 18);
       };
       model.pointerDown = model.pointerMove;
-      model.draw = (ctx) => {
-        bullets.forEach((bullet) => drawCircle(ctx, bullet.x, bullet.y, bullet.r, "#ff5364"));
-        drawShip(ctx, ship.x, ship.y);
+      model.draw = (ctx, _, __, elapsed) => {
+        bullets.forEach((bullet) => {
+          drawLine(ctx, bullet.x, bullet.y - bullet.r * 1.5, bullet.x, bullet.y + bullet.r * 0.5, "rgba(255,83,100,0.42)", bullet.r * 0.7);
+          drawGlossyCircle(ctx, bullet.x, bullet.y, bullet.r, "#ff5364", "#ffd1c9");
+        });
+        drawShip(ctx, ship.x, ship.y, elapsed);
       };
     } else if (id === "odd-shade") {
       let odd = randomInt(16);
@@ -834,14 +1009,17 @@
           newPattern(now);
         }
       };
-      model.draw = (ctx) => {
+      model.draw = (ctx, _, __, elapsed) => {
         const cell = Math.min(width / 4.8, height / 4.8);
         const x0 = (width - cell * 4) / 2;
         const y0 = (height - cell * 4) / 2;
         for (let i = 0; i < 16; i++) {
           const active = showing ? lit.includes(i) : selected.has(i);
+          const blink = showing ? 0.8 + 0.2 * Math.sin(elapsed / 70) : 1;
+          ctx.globalAlpha = active ? blink : 1;
           drawRect(ctx, x0 + (i % 4) * cell + 4, y0 + Math.floor(i / 4) * cell + 4, cell - 8, cell - 8, active ? "#b6a2ff" : "#26263b");
         }
+        ctx.globalAlpha = 1;
       };
     } else if (id === "speedrun-16") {
       const numbers = Array.from({ length: 16 }, (_, i) => i + 1);
@@ -862,15 +1040,23 @@
         next += 1;
         if (next === 17) return "Nice! 1 to 16 complete.";
       };
-      model.draw = (ctx) => {
+      model.draw = (ctx, _, __, elapsed) => {
         const cell = Math.min(width / 4.6, height / 4.6);
         const x0 = (width - cell * 4) / 2;
         const y0 = (height - cell * 4) / 2;
         for (let i = 0; i < 16; i++) {
           const x = x0 + (i % 4) * cell;
           const y = y0 + Math.floor(i / 4) * cell;
-          drawRect(ctx, x + 3, y + 3, cell - 6, cell - 6, numbers[i] < next ? "#55556d" : "#29293f");
-          drawText(ctx, String(numbers[i]), x + cell / 2, y + cell / 2 + 7, 23, numbers[i] === next ? "#ffd75e" : "#fff");
+          const active = numbers[i] === next;
+          const pulse = active ? 1 + Math.sin(elapsed / 90) * 0.045 : 1;
+          drawRect(ctx, x + 3, y + 3, cell - 6, cell - 6, numbers[i] < next ? "#55556d" : active ? "#453d57" : "#29293f");
+          if (active) {
+            ctx.save();
+            ctx.translate(x + cell / 2, y + cell / 2);
+            ctx.scale(pulse, pulse);
+            drawText(ctx, String(numbers[i]), 0, 7, 23, "#ffd75e");
+            ctx.restore();
+          } else drawText(ctx, String(numbers[i]), x + cell / 2, y + cell / 2 + 7, 23, "#fff");
         }
         drawText(ctx, `NEXT ${next}`, cx, height * 0.18, 14, "#b6a2ff");
       };
@@ -912,14 +1098,422 @@
       };
       model.draw = (ctx, _, __, elapsed) => {
         const pulse = 0.5 + 0.5 * Math.sin(elapsed / 120);
-        drawRing(ctx, cx, cy, Math.min(width, height) * 0.3, `rgba(182,162,255,${0.35 + pulse * 0.65})`, 9);
-        drawDotAt(ctx, cx, cy, Math.min(width, height) * 0.3, target, "#ffd75e", 12 + pulse * 4);
-        drawNeedle(ctx, cx, cy, Math.min(width, height) * 0.25, angle, "#fff");
-        drawCircle(ctx, cx, cy, 34, "#303047");
+        const radius = Math.min(width, height) * 0.3;
+        drawCircle(ctx, cx, cy, radius + 20, "#343950", "#bfc7e8", 3);
+        drawCircle(ctx, cx, cy, radius + 12, "#1a1e31", "rgba(255,255,255,0.12)", 2);
+        drawDialTicks(ctx, cx, cy, radius - 4, 24, elapsed / 1800);
+        drawRing(ctx, cx, cy, radius, `rgba(182,162,255,${0.35 + pulse * 0.65})`, 9);
+        drawDotAt(ctx, cx, cy, radius, target, "#ffd75e", 12 + pulse * 4);
+        drawNeedle(ctx, cx, cy, radius * 0.86, angle, "#fff");
+        drawCircle(ctx, cx, cy, 34, "#303047", "#a9b0d1", 2);
+        drawCircle(ctx, cx, cy, 9, "#ffd75e");
+        drawCircle(ctx, cx + Math.cos(angle) * radius * 0.69, cy + Math.sin(angle) * radius * 0.69, 6, "#fff");
       };
     }
 
     return model;
+  }
+
+  function drawGameBackdrop(ctx, id, width, height, elapsed) {
+    const skin = GAME_SKINS[id];
+    const background = ctx.createLinearGradient(0, 0, width * 0.18, height);
+    background.addColorStop(0, skin.top);
+    background.addColorStop(1, skin.bottom);
+    ctx.fillStyle = background;
+    ctx.fillRect(0, 0, width, height);
+
+    ctx.save();
+    if (skin.scene === "sky") {
+      drawSun(ctx, width * 0.78, height * 0.2, Math.min(width, height) * 0.1);
+      drawCloud(ctx, (width * 0.2 + elapsed * 0.016) % (width + 120) - 60, height * 0.22, 0.78, "rgba(255,255,255,0.82)");
+      drawCloud(ctx, (width * 0.8 - elapsed * 0.009 + width) % (width + 150) - 70, height * 0.4, 0.55, "rgba(255,255,255,0.56)");
+      drawHills(ctx, width, height, height * 0.75, "#80cf8b", elapsed * 0.012, 0.035);
+      drawHills(ctx, width, height, height * 0.84, "#45a96e", elapsed * 0.02, 0.025);
+      drawRect(ctx, 0, height * 0.9, width, height * 0.1, "#347e4b");
+      drawRect(ctx, 0, height * 0.9, width, 7, "#b2e46d");
+      for (let i = 0; i < 13; i++) {
+        const x = (i * 43 + elapsed * 0.035) % width;
+        drawLine(ctx, x, height * 0.935, x - 5, height * 0.92, "#c8ed78", 2);
+      }
+    } else if (skin.scene === "space") {
+      for (let i = 0; i < 42; i++) {
+        const x = (i * 67.7 + 13) % width;
+        const y = (i * 97.3 + 19) % height;
+        const pulse = 0.45 + 0.55 * Math.sin(elapsed / 470 + i * 1.7);
+        ctx.globalAlpha = 0.22 + pulse * 0.65;
+        drawCircle(ctx, x, y, i % 7 === 0 ? 2.2 : 1.2, i % 4 === 0 ? "#b6a2ff" : "#fff");
+      }
+      ctx.globalAlpha = 0.17;
+      drawCircle(ctx, width * 0.82, height * 0.22, Math.min(width, height) * 0.12, "#8b69c8");
+      ctx.globalAlpha = 1;
+    } else if (skin.scene === "ocean") {
+      drawSun(ctx, width * 0.76, height * 0.19, Math.min(width, height) * 0.085);
+      drawHills(ctx, width, height, height * 0.52, "rgba(50,193,201,0.18)", elapsed * 0.008, 0.022);
+      for (let layer = 0; layer < 4; layer++) {
+        const baseY = height * (0.69 + layer * 0.075);
+        const amplitude = 10 + layer * 4;
+        ctx.beginPath();
+        ctx.moveTo(0, height);
+        for (let x = 0; x <= width + 8; x += 8) {
+          const y = baseY + Math.sin(x / (31 + layer * 6) + elapsed / (430 + layer * 80)) * amplitude;
+          ctx.lineTo(x, y);
+        }
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fillStyle = ["#187c9b", "#126d92", "#105c81", "#0b476b"][layer];
+        ctx.fill();
+        ctx.globalAlpha = 0.32;
+        for (let x = 0; x < width; x += 72) {
+          const y = baseY + Math.sin(x / 37 + elapsed / 420) * amplitude;
+          drawLine(ctx, x, y, x + 24, y - 2, "#c5ffff", 1.5);
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else if (skin.scene === "canyon" || skin.scene === "desert") {
+      drawSun(ctx, width * 0.75, height * 0.18, Math.min(width, height) * 0.09);
+      drawMountain(ctx, width * 0.28, height * 0.7, width * 0.47, height * 0.43, "#954c68");
+      drawMountain(ctx, width * 0.74, height * 0.71, width * 0.6, height * 0.52, "#743d62");
+      drawHills(ctx, width, height, height * 0.81, "#b9615d", elapsed * 0.007, 0.025);
+      drawHills(ctx, width, height, height * 0.89, skin.scene === "desert" ? "#dc9a52" : "#8a4c55", elapsed * 0.012, 0.018);
+      for (let i = 0; i < 12; i++) {
+        const x = (i * 59 + elapsed * 0.015) % width;
+        drawCircle(ctx, x, height * (0.69 + (i % 3) * 0.08), 1.6, "rgba(255,226,177,0.6)");
+      }
+    } else if (skin.scene === "turf") {
+      drawSun(ctx, width * 0.8, height * 0.16, Math.min(width, height) * 0.07);
+      drawHills(ctx, width, height, height * 0.52, "#4c9e69", elapsed * 0.008, 0.022);
+      for (let row = 0; row < 7; row++) {
+        const y = height * 0.54 + row * height * 0.07;
+        ctx.globalAlpha = row % 2 ? 0.11 : 0.19;
+        drawRect(ctx, 0, y, width, height * 0.07, "#b7ed8a");
+      }
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 15; i++) {
+        const x = (i * 37 + 8) % width;
+        drawLine(ctx, x, height * 0.56, x - 3, height * 0.54, "#a9e77d", 1.5);
+      }
+    } else if (skin.scene === "vault") {
+      const glow = ctx.createRadialGradient(width / 2, height / 2, 20, width / 2, height / 2, Math.max(width, height) * 0.65);
+      glow.addColorStop(0, "rgba(182,162,255,0.16)");
+      glow.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, width, height);
+      for (let ring = 0; ring < 5; ring++) {
+        ctx.globalAlpha = 0.045 + ring * 0.012;
+        drawRing(ctx, width / 2, height / 2, 48 + ring * 43, "#dce3ff", 1);
+      }
+      ctx.globalAlpha = 0.48;
+      for (const [x, y] of [[18, 18], [width - 18, 18], [18, height - 18], [width - 18, height - 18]]) {
+        drawCircle(ctx, x, y, 4, "#d9d9e8", "#fff", 1);
+      }
+      ctx.globalAlpha = 1;
+      for (let y = 0; y < height; y += 26) drawLine(ctx, 0, y, width, y, "rgba(255,255,255,0.025)", 1);
+    } else if (skin.scene === "neon") {
+      const horizon = height * 0.44;
+      for (let i = 0; i < 12; i++) {
+        const x = (i / 11) * width;
+        drawLine(ctx, width / 2 + (x - width / 2) * 0.08, horizon, x, height, "rgba(85,231,255,0.22)", 1);
+      }
+      for (let i = 0; i < 11; i++) {
+        const progress = ((i / 11 + (elapsed * 0.00012) % 1) % 1);
+        const y = horizon + progress * progress * (height - horizon);
+        drawLine(ctx, 0, y, width, y, "rgba(255,98,203,0.23)", 1);
+      }
+      ctx.globalAlpha = 0.16;
+      for (let i = 0; i < 5; i++) {
+        const x = (i * width / 4 + elapsed * 0.045) % width;
+        drawCircle(ctx, x, horizon - 18 - (i % 2) * 22, 16, "#ff62cb");
+      }
+      ctx.globalAlpha = 1;
+    } else if (skin.scene === "ice") {
+      for (let i = 0; i < 32; i++) {
+        const x = (i * 61.3 + Math.sin(elapsed / 900 + i) * 15) % width;
+        const y = (i * 83.1 + elapsed * (0.012 + (i % 3) * 0.006)) % height;
+        ctx.globalAlpha = 0.28 + (i % 4) * 0.12;
+        drawSnowflake(ctx, x, y, i % 5 === 0 ? 5 : 3, elapsed / 800 + i);
+      }
+      ctx.globalAlpha = 1;
+      drawHills(ctx, width, height, height * 0.88, "rgba(222,255,255,0.19)", elapsed * 0.006, 0.02);
+    } else if (skin.scene === "city") {
+      drawSun(ctx, width * 0.76, height * 0.2, Math.min(width, height) * 0.09);
+      for (let i = 0; i < 10; i++) {
+        const buildingWidth = width / 9;
+        const x = i * buildingWidth - 8;
+        const buildingHeight = height * (0.19 + ((i * 17) % 5) * 0.045);
+        const y = height * 0.9 - buildingHeight;
+        drawRect(ctx, x, y, buildingWidth + 3, buildingHeight, i % 2 ? "#243b69" : "#304b78");
+        for (let wy = y + 12; wy < height * 0.88; wy += 21) {
+          for (let wx = x + 8; wx < x + buildingWidth - 4; wx += 17) {
+            ctx.globalAlpha = 0.28 + 0.35 * Math.sin(elapsed / 700 + wx + wy);
+            drawRect(ctx, wx, wy, 4, 7, "#ffe8a0");
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+      drawRect(ctx, 0, height * 0.9, width, height * 0.1, "#20243d");
+    } else if (skin.scene === "pixel") {
+      for (let y = 0; y < height; y += 24) for (let x = 0; x < width; x += 24) {
+        const pulse = (Math.sin(x * 0.13 + y * 0.11 + elapsed / 500) + 1) * 0.5;
+        ctx.globalAlpha = 0.035 + pulse * 0.055;
+        drawRect(ctx, x + 1, y + 1, 21, 21, (x + y) % 3 ? "#ffd75e" : "#ff62cb");
+      }
+      ctx.globalAlpha = 1;
+    } else if (skin.scene === "blueprint") {
+      for (let x = 0; x < width; x += 24) drawLine(ctx, x, 0, x, height, "rgba(142,213,255,0.1)", 1);
+      for (let y = 0; y < height; y += 24) drawLine(ctx, 0, y, width, y, "rgba(142,213,255,0.1)", 1);
+      for (let i = 0; i < 6; i++) {
+        const x = (i * 73 + elapsed * 0.02) % width;
+        drawCircle(ctx, x, (i * 107) % height, 2, "#a5eaff");
+      }
+    } else {
+      for (let i = 0; i < 22; i++) {
+        const x = (i * 59 + elapsed * (i % 2 ? 0.012 : -0.009)) % width;
+        const y = (i * 97) % height;
+        ctx.globalAlpha = 0.07 + (i % 4) * 0.025;
+        drawCircle(ctx, x, y, 14 + (i % 3) * 8, skin.accent);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  function drawSun(ctx, x, y, radius) {
+    const glow = ctx.createRadialGradient(x, y, radius * 0.12, x, y, radius * 1.8);
+    glow.addColorStop(0, "rgba(255,244,183,0.95)");
+    glow.addColorStop(0.35, "rgba(255,218,139,0.68)");
+    glow.addColorStop(1, "rgba(255,190,108,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.8, 0, TAU);
+    ctx.fill();
+    drawCircle(ctx, x, y, radius * 0.55, "#ffe89b");
+  }
+
+  function drawCloud(ctx, x, y, scale, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(0, 8, 34, 13, 0, 0, TAU);
+    ctx.ellipse(-16, 1, 17, 15, 0, 0, TAU);
+    ctx.ellipse(2, -6, 21, 20, 0, 0, TAU);
+    ctx.ellipse(22, 2, 16, 14, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawHills(ctx, width, height, baseY, color, phase, amplitude) {
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width + 8; x += 8) {
+      const y = baseY + Math.sin(x / width * TAU * 1.2 + phase) * height * amplitude;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawMountain(ctx, centerX, baseY, mountainWidth, mountainHeight, color) {
+    ctx.beginPath();
+    ctx.moveTo(centerX - mountainWidth / 2, baseY);
+    ctx.lineTo(centerX, baseY - mountainHeight);
+    ctx.lineTo(centerX + mountainWidth / 2, baseY);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.globalAlpha = 0.26;
+    ctx.beginPath();
+    ctx.moveTo(centerX, baseY - mountainHeight);
+    ctx.lineTo(centerX + mountainWidth * 0.17, baseY - mountainHeight * 0.52);
+    ctx.lineTo(centerX + mountainWidth * 0.02, baseY - mountainHeight * 0.62);
+    ctx.lineTo(centerX - mountainWidth * 0.05, baseY - mountainHeight * 0.84);
+    ctx.closePath();
+    ctx.fillStyle = "#fff1d2";
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSnowflake(ctx, x, y, radius, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(Math.PI / 3);
+      drawLine(ctx, -radius, 0, radius, 0, "rgba(236,255,255,0.8)", 1.2);
+    }
+    ctx.restore();
+  }
+
+  function drawDialTicks(ctx, x, y, radius, count, rotation = 0) {
+    for (let i = 0; i < count; i++) {
+      const angle = rotation + i * TAU / count;
+      const major = i % 3 === 0;
+      const inner = radius - (major ? 12 : 7);
+      drawLine(
+        ctx,
+        x + Math.cos(angle) * inner,
+        y + Math.sin(angle) * inner,
+        x + Math.cos(angle) * radius,
+        y + Math.sin(angle) * radius,
+        major ? "rgba(245,238,255,0.75)" : "rgba(215,218,244,0.38)",
+        major ? 2 : 1
+      );
+    }
+  }
+
+  function drawColorGate(ctx, x, y, radius, rotation, activeColor, elapsed) {
+    ctx.save();
+    ctx.lineCap = "round";
+    for (let i = 0; i < COLORS.length; i++) {
+      const start = rotation + i * TAU / COLORS.length + 0.1;
+      const end = rotation + (i + 1) * TAU / COLORS.length - 0.1;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, start, end);
+      ctx.strokeStyle = i === activeColor ? COLORS[i] : `${COLORS[i]}66`;
+      ctx.lineWidth = i === activeColor ? 19 : 13;
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawCircle(ctx, x, y, radius * 0.54, "rgba(15,24,55,0.58)", "rgba(255,255,255,0.14)", 2);
+    const glow = 0.2 + (Math.sin(elapsed / 130) + 1) * 0.12;
+    drawCircle(ctx, x, y, radius * 0.25, `rgba(255,255,255,${glow})`);
+  }
+
+  function drawSliceShape(ctx, x, y, radius, bomb, elapsed) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(elapsed / (bomb ? 210 : 330));
+    if (bomb) {
+      const gradient = ctx.createRadialGradient(-radius * 0.28, -radius * 0.34, 2, 0, 0, radius * 1.3);
+      gradient.addColorStop(0, "#ffb5a3");
+      gradient.addColorStop(0.35, "#ff5364");
+      gradient.addColorStop(1, "#921e55");
+      drawCircle(ctx, 0, 0, radius, gradient, "#ffb0ac", 2);
+      for (let i = 0; i < 8; i++) {
+        const angle = i * TAU / 8;
+        drawLine(ctx, Math.cos(angle) * radius * 0.62, Math.sin(angle) * radius * 0.62,
+          Math.cos(angle) * radius * 0.9, Math.sin(angle) * radius * 0.9, "#ffe4da", 2);
+      }
+      drawText(ctx, "!", 0, 1, radius * 1.15, "#fff");
+    } else {
+      const gradient = ctx.createRadialGradient(-radius * 0.3, -radius * 0.35, 1, 0, 0, radius * 1.4);
+      gradient.addColorStop(0, "#e4ffff");
+      gradient.addColorStop(0.28, "#55e7ff");
+      gradient.addColorStop(1, "#4372ec");
+      drawCircle(ctx, 0, 0, radius, gradient, "rgba(255,255,255,0.85)", 2);
+      drawCircle(ctx, -radius * 0.32, -radius * 0.35, radius * 0.16, "rgba(255,255,255,0.82)");
+      drawCircle(ctx, radius * 0.24, radius * 0.2, radius * 0.12, "rgba(182,162,255,0.86)");
+    }
+    ctx.restore();
+  }
+
+  function drawGlossyCircle(ctx, x, y, radius, fill, highlight) {
+    const gradient = ctx.createRadialGradient(-radius * 0.32 + x, -radius * 0.4 + y, radius * 0.08, x, y, radius * 1.25);
+    gradient.addColorStop(0, highlight);
+    gradient.addColorStop(0.28, fill);
+    gradient.addColorStop(1, fill);
+    drawCircle(ctx, x, y, radius, gradient, "rgba(255,255,255,0.45)", 1.2);
+  }
+
+  function drawFlappyPipe(ctx, x, y, width, height, capAtBottom) {
+    if (height <= 0) return;
+    const body = ctx.createLinearGradient(x, 0, x + width, 0);
+    body.addColorStop(0, "#287c36");
+    body.addColorStop(0.23, "#75d94c");
+    body.addColorStop(0.55, "#4cb33c");
+    body.addColorStop(1, "#1c6b36");
+    ctx.fillStyle = body;
+    ctx.fillRect(x + 4, y, width - 8, height);
+    ctx.strokeStyle = "rgba(12,65,35,0.65)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 4, y, width - 8, height);
+    ctx.fillStyle = "rgba(231,255,143,0.52)";
+    ctx.fillRect(x + 9, y + 2, 4, Math.max(0, height - 4));
+    ctx.fillStyle = "rgba(15,76,36,0.3)";
+    ctx.fillRect(x + width - 13, y + 2, 5, Math.max(0, height - 4));
+    const capY = capAtBottom ? y + height - 16 : y;
+    const cap = ctx.createLinearGradient(x, 0, x + width, 0);
+    cap.addColorStop(0, "#2a813d");
+    cap.addColorStop(0.25, "#9ae95b");
+    cap.addColorStop(0.63, "#52bb42");
+    cap.addColorStop(1, "#1d6e36");
+    ctx.fillStyle = cap;
+    ctx.fillRect(x, capY, width, 16);
+    ctx.strokeStyle = "rgba(16,70,37,0.72)";
+    ctx.strokeRect(x + 1, capY, width - 2, 16);
+    ctx.fillStyle = "rgba(255,255,255,0.26)";
+    ctx.fillRect(x + 4, capY + 2, width - 8, 2);
+  }
+
+  function drawBird(ctx, x, y, elapsed, velocity) {
+    const tilt = clamp(velocity / 600, -0.45, 0.55);
+    const wing = Math.sin(elapsed / 62) * 5;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(tilt);
+    ctx.fillStyle = "#c87726";
+    ctx.beginPath();
+    ctx.moveTo(-14, 1);
+    ctx.lineTo(-27, -7);
+    ctx.lineTo(-22, 9);
+    ctx.closePath();
+    ctx.fill();
+    const body = ctx.createRadialGradient(-4, -7, 2, 0, 0, 23);
+    body.addColorStop(0, "#fff3ad");
+    body.addColorStop(0.42, "#ffd75e");
+    body.addColorStop(1, "#ef8f38");
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 19, 15, 0, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(141,77,32,0.6)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = "#fff2bf";
+    ctx.beginPath();
+    ctx.ellipse(-4, 5 + wing * 0.25, 10, 6 + wing * 0.18, -0.2, 0, TAU);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(9, -6, 5.5, 0, TAU);
+    ctx.fill();
+    drawCircle(ctx, 11, -6, 2.4, "#1c2539");
+    ctx.fillStyle = "#ff7351";
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(27, 3);
+    ctx.lineTo(15, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPinwheel(ctx, x, y, radius, rotation, elapsed) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    for (let i = 0; i < 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius, i * TAU / 8, (i + 1) * TAU / 8);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? "#fa53b1" : "#ffbd5b";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.28)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.restore();
+    drawCircle(ctx, x, y, radius * 0.38, "#fff0cd", "#b94c83", 3);
+    drawCircle(ctx, x, y, radius * 0.14, "#c63b77");
+    for (let i = 0; i < 4; i++) {
+      const angle = elapsed / 500 + i * Math.PI / 2;
+      drawCircle(ctx, x + Math.cos(angle) * radius * 0.72, y + Math.sin(angle) * radius * 0.72, 2.5, "#fff5d9");
+    }
   }
 
   function drawCircle(ctx, x, y, radius, fill, stroke, lineWidth = 2) {
@@ -989,15 +1583,33 @@
     ctx.fillText(value, x, y);
   }
 
-  function drawShip(ctx, x, y) {
+  function drawShip(ctx, x, y, elapsed = 0) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowColor = "#55e7ff";
+    ctx.shadowBlur = 15;
     ctx.beginPath();
-    ctx.moveTo(x, y - 17);
-    ctx.lineTo(x + 14, y + 13);
-    ctx.lineTo(x, y + 7);
-    ctx.lineTo(x - 14, y + 13);
+    ctx.moveTo(0, -19);
+    ctx.lineTo(16, 13);
+    ctx.lineTo(0, 7);
+    ctx.lineTo(-16, 13);
     ctx.closePath();
-    ctx.fillStyle = "#55e7ff";
+    const body = ctx.createLinearGradient(-14, 0, 14, 0);
+    body.addColorStop(0, "#2875cb");
+    body.addColorStop(0.5, "#a9f6ff");
+    body.addColorStop(1, "#3876e8");
+    ctx.fillStyle = body;
     ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    drawCircle(ctx, 0, 0, 4, "#fff");
+    ctx.globalAlpha = 0.6 + Math.sin(elapsed / 55) * 0.25;
+    drawLine(ctx, -6, 12, 0, 22 + Math.sin(elapsed / 40) * 6, "#55e7ff", 3);
+    drawLine(ctx, 6, 12, 0, 22 + Math.sin(elapsed / 40 + 1) * 6, "#ff62cb", 3);
+    ctx.globalAlpha = 1;
+    ctx.restore();
   }
 
   feed.addEventListener("scroll", () => {
