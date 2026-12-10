@@ -20,7 +20,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - Food preference editor with free-text instructions and dietary, avoidance, cuisine, and cooking-style filters
 - Meal preferences and suggestions cached on the device; suggestions refresh every 30 minutes while Home is open
 - Gluten-free is selected by default; always verify ingredients and allergy safety independently
-- Mini Games has a scrollable list area for future game links
+- TikTok-style, vertically swipeable Mini Games feed with 20 quick playable rounds and separate edge navigation for gameplay gestures
 - Settings tab with persistent notification and Spotify controls
 - Per-device Spotify connect and logout controls
 - Hourly Cloudflare Cron Trigger notifications
@@ -42,6 +42,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 ## Repository Structure
 
 - `index.html` - Main PWA with Home, Camera, Mini Games, and Settings tabs, plus the scanning UI and check-in pop-ups
+- `games.js` - Swipeable mini-game feed and the 20 zero-dependency game rounds
 - `dataset.html` - PIN-protected editor for the compliment tone and care dataset
 - `worker.js` - API routes, Gemini integration, KV storage, VAPID signing, and scheduled push handler
 - `sw.js` - Push and notification-click service worker
