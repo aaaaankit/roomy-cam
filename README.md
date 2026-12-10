@@ -15,7 +15,9 @@ The frontend has no build step or runtime dependencies. Static files are served 
 - Random care check-ins with configurable topics
 - PIN-protected dataset editor
 - iOS Web Push subscription support
-- Settings drawer with persistent toggles for each notification type
+- Bottom navigation for Home, Camera, Mini Games, and Settings
+- Home and Mini Games include placeholders; the games view has a scrollable list area for future game links
+- Settings tab with persistent notification and Spotify controls
 - Per-device Spotify connect and logout controls
 - Hourly Cloudflare Cron Trigger notifications
 - Separate randomized compliment notifications, sent at least one hour apart
@@ -27,14 +29,14 @@ The frontend has no build step or runtime dependencies. Static files are served 
 2. The image is sent to `POST /api/compliment`.
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
 4. If **Play Spotify on scan** is enabled, the Worker starts playback for that device only after Gemini returns a compliment.
-5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the API menu offers a link to wake Spotify.
+5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the Settings tab offers a link to wake Spotify.
 6. The frontend periodically requests a generated check-in from `POST /api/checkin`.
 7. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
 8. The service worker receives the push event, fetches a fresh reminder, and displays an iOS notification.
 
 ## Repository Structure
 
-- `index.html` - Main camera PWA, scanning UI, check-in pop-ups, and notification controls
+- `index.html` - Main PWA with Home, Camera, Mini Games, and Settings tabs, plus the scanning UI and check-in pop-ups
 - `dataset.html` - PIN-protected editor for the compliment tone and care dataset
 - `worker.js` - API routes, Gemini integration, KV storage, VAPID signing, and scheduled push handler
 - `sw.js` - Push and notification-click service worker
@@ -123,13 +125,13 @@ Create a Spotify Developer app with Web API access. Add this exact redirect URI 
 https://<your-worker-host>/api/spotify/callback
 ```
 
-In Spotify Development Mode, add each account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect Spotify from **Menu** → **API** on each phone; this does not require the dataset editor PIN. Each browser/PWA storage context creates a persistent device ID in local storage, and the Worker associates its Spotify refresh token with that ID in KV. OAuth prompts the user to confirm the Spotify account, and uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie. Set the shared playlist in `/dataset.html` after unlocking the editor.
+In Spotify Development Mode, add each account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect Spotify from **Settings** → **API** on each phone; this does not require the dataset editor PIN. Each browser/PWA storage context creates a persistent device ID in local storage, and the Worker associates its Spotify refresh token with that ID in KV. OAuth prompts the user to confirm the Spotify account, and uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie. Set the shared playlist in `/dataset.html` after unlocking the editor.
 
-Use **Menu** → **API** to connect or log out. **Play Spotify on scan** is enabled by default and its setting is saved on the device. Logging out removes the saved token from Roomy Cam; revoke the app's access separately in Spotify account settings if desired.
+Use **Settings** → **API** to connect or log out. **Play Spotify on scan** is enabled by default and its setting is saved on the device. Logging out removes the saved token from Roomy Cam; revoke the app's access separately in Spotify account settings if desired.
 
 Existing tokens saved under the former shared `spotify_refresh_token` KV key are not assigned to a device. Connect Spotify again from each phone to associate the correct account with that phone.
 
-The connected account needs Spotify Premium and an active Spotify playback device. If a scan cannot find an active device, use **Menu** → **API** → **Tap to Wake Spotify**. Choose or paste a playlist URL/URI in the dataset editor; the default is `spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ`.
+The connected account needs Spotify Premium and an active Spotify playback device. If a scan cannot find an active device, use **Settings** → **API** → **Tap to Wake Spotify**. Choose or paste a playlist URL/URI in the dataset editor; the default is `spotify:playlist:37i9dQZF1DX8BmpQ9HroVZ`.
 
 If Spotify Development Mode does not allow playback from the default editorial playlist, copy its tracks into a playlist owned by the connected account and select that playlist instead.
 
@@ -171,8 +173,8 @@ Keep `.dev.vars` out of source control. Local camera access also requires a secu
 2. Choose **Share** → **Add to Home Screen**.
 3. Open Roomy Cam from the Home Screen for standalone PWA behavior.
 4. Allow camera access.
-5. Open **Menu** → **API** → **Connect Spotify** and authorize the desired Spotify account. Repeat on each phone to connect its account.
-6. Open **Menu** → **Notifications** and turn on either notification toggle; allow notification permission when prompted.
+5. Open the **Settings** tab → **API** → **Connect Spotify** and authorize the desired Spotify account. Repeat on each phone to connect its account.
+6. Open the **Settings** tab → **Notifications** and turn on either notification toggle; allow notification permission when prompted.
 7. Open `/dataset.html` and enter `EDITOR_PIN` to customize the playlist and dataset.
 8. Enable **Compliments** separately for random compliment notifications.
 
@@ -182,7 +184,7 @@ Push notifications work as an installed PWA notification flow. They may not be a
 
 The editor is available at `/dataset.html`. It manages:
 
-- **Spotify** - Sets the playlist played when scanning; connect the account using **Menu** → **API** on the camera screen
+- **Spotify** - Sets the playlist played when scanning; connect the account using **Settings** → **API**
 - **Tone** - The style supplied to the compliment prompt
 - **Check-In Subjects** - Topics randomly selected for care check-ins
 - **Fine-Tuning Notes** - Personalized rules, facts, or examples randomly sampled during compliment generation
