@@ -174,6 +174,13 @@
 
     <section class="menu-section" aria-labelledby="apiHeading">
       <h3 id="apiHeading">API</h3>
+      <label class="notification-row" for="spotifyScanToggle">
+        <span class="notification-copy">
+          <strong>Play Spotify on scan</strong>
+          <small>Play a track after a compliment is generated</small>
+        </span>
+        <input class="notification-toggle" id="spotifyScanToggle" type="checkbox" role="switch" aria-label="Play Spotify on scan">
+      </label>
       <div class="api-card">
         <div class="api-copy">
           <strong>Spotify</strong>
@@ -214,6 +221,7 @@
     const settingsDrawer = document.getElementById('settingsDrawer');
     const spotifyBtn = document.getElementById('spotifyBtn');
     const spotifyLogoutBtn = document.getElementById('spotifyLogoutBtn');
+    const spotifyScanToggle = document.getElementById('spotifyScanToggle');
     const spotifyState = document.getElementById('spotifyState');
     const wakeSpotifyBtn = document.getElementById('wakeSpotifyBtn');
 
@@ -229,6 +237,16 @@
     }
 
     const deviceId = getDeviceId();
+
+    const spotifyScanStorageKey = 'roomy_spotify_scan_enabled';
+    const savedSpotifyScanSetting = localStorage.getItem(spotifyScanStorageKey);
+    spotifyScanToggle.checked = savedSpotifyScanSetting === null || savedSpotifyScanSetting === 'true';
+    if (savedSpotifyScanSetting === null) {
+      localStorage.setItem(spotifyScanStorageKey, 'true');
+    }
+    spotifyScanToggle.addEventListener('change', () => {
+      localStorage.setItem(spotifyScanStorageKey, String(spotifyScanToggle.checked));
+    });
 
     function setMenuOpen(open) {
       menuBtn.setAttribute('aria-expanded', String(open));
@@ -356,7 +374,11 @@
         const res = await fetch('/api/compliment', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: base64Image, deviceId })
+          body: JSON.stringify({
+            image: base64Image,
+            deviceId,
+            playSpotify: spotifyScanToggle.checked
+          })
         });
 
         const data = await res.json();

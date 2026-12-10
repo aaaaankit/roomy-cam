@@ -591,7 +591,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
 
     // 6. Compliment Proxy
     if (url.pathname === "/api/compliment" && request.method === "POST") {
-      const { image, deviceId } = await request.json();
+      const { image, deviceId, playSpotify } = await request.json();
       const saved = env.DATASET_KV ? await env.DATASET_KV.get("dataset") : null;
       const dataset = saved ? JSON.parse(saved) : DEFAULT_DATASET;
       const targetName = env.TARGET_NAME || "there";
@@ -610,7 +610,7 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
       const playlistUri = normalizePlaylistUri(dataset.spotifyPlaylistUri);
       const prompt = `You are a ${dataset.tone} assistant. The user's name is ${targetName}. Identify the main object in this photo and write a single-sentence flirty compliment creatively connecting their name and the object.${notesBlock}`;
 
-      const geminiRequest = fetch(
+      const geminiRes = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
         {
           method: "POST",
@@ -628,12 +628,6 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
           })
         }
       );
-      const spotifyRequest = triggerSpotifyPlayback(env, playlistUri, deviceId).catch((error) => {
-        console.error("Spotify playback request failed:", error);
-        return "error";
-      });
-      const [geminiRes, spotifyStatus] = await Promise.all([geminiRequest, spotifyRequest]);
-
       const data = await geminiRes.json();
       if (!geminiRes.ok) {
         return new Response(JSON.stringify({ error: data.error?.message || `HTTP ${geminiRes.status}` }), {
@@ -642,7 +636,19 @@ Return ONLY valid JSON with these 3 short, creative, one-sentence strings (no em
         });
       }
 
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || `Looking good, ${targetName}.`;
+      const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const compliment = typeof generatedText === "string" ? generatedText.trim() : "";
+      const text = compliment || `Looking good, ${targetName}.`;
+      let spotifyStatus = "no_compliment";
+      if (compliment && playSpotify !== false) {
+        spotifyStatus = await triggerSpotifyPlayback(env, playlistUri, deviceId).catch((error) => {
+          console.error("Spotify playback request failed:", error);
+          return "error";
+        });
+      } else if (playSpotify === false) {
+        spotifyStatus = "disabled";
+      }
+
       return new Response(JSON.stringify({ text, spotify: spotifyStatus, playlistUri }), {
         headers: { "Content-Type": "application/json" }
       });

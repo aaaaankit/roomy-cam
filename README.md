@@ -26,7 +26,7 @@ The frontend has no build step or runtime dependencies. Static files are served 
 1. The camera page captures a 512 px-wide JPEG frame.
 2. The image is sent to `POST /api/compliment`.
 3. The Worker loads the dataset from KV, builds a prompt, and sends the image and prompt to Gemini.
-4. On each scan, the Worker uses that app's saved device ID to select its Spotify refresh token and asks that account to play a random track from the configured playlist.
+4. If **Play Spotify on scan** is enabled, the Worker starts playback for that device only after Gemini returns a compliment.
 5. Gemini's response is returned to the frontend and displayed in the glass card. If there is no active Spotify device, the API menu offers a link to wake Spotify.
 6. The frontend periodically requests a generated check-in from `POST /api/checkin`.
 7. The user can independently enable hourly water alerts and randomized compliment alerts. Separate subscriptions are stored in KV, and the Worker signs and sends Web Push requests with VAPID credentials.
@@ -125,7 +125,7 @@ https://<your-worker-host>/api/spotify/callback
 
 In Spotify Development Mode, add each account that will be used for playback to the app's allowed users. Set `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` as Worker Secrets (or local `.dev.vars`). Connect Spotify from **Menu** → **API** on each phone; this does not require the dataset editor PIN. Each browser/PWA storage context creates a persistent device ID in local storage, and the Worker associates its Spotify refresh token with that ID in KV. OAuth prompts the user to confirm the Spotify account, and uses a random, single-use state token stored in KV for 10 minutes and matched against a short-lived HttpOnly cookie. Set the shared playlist in `/dataset.html` after unlocking the editor.
 
-Use **Menu** → **API** to connect or log out. Logging out removes the saved token from Roomy Cam; revoke the app's access separately in Spotify account settings if desired.
+Use **Menu** → **API** to connect or log out. **Play Spotify on scan** is enabled by default and its setting is saved on the device. Logging out removes the saved token from Roomy Cam; revoke the app's access separately in Spotify account settings if desired.
 
 Existing tokens saved under the former shared `spotify_refresh_token` KV key are not assigned to a device. Connect Spotify again from each phone to associate the correct account with that phone.
 
@@ -207,7 +207,7 @@ Default data is used when no dataset or selected field is available:
 
 | Method | Route | Authentication | Description |
 | --- | --- | --- | --- |
-| `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>", "deviceId": "<local device ID>" }` and triggers playback for that device's Spotify account |
+| `POST` | `/api/compliment` | None | Generates a compliment from `{ "image": "<base64 JPEG>", "deviceId": "<local device ID>", "playSpotify": true }`; playback occurs only after a non-empty Gemini compliment and when enabled |
 | `POST` | `/api/checkin` | None | Generates a JSON check-in question and Yes/No replies |
 | `GET` | `/api/dataset` | `x-editor-pin` | Reads the current dataset |
 | `POST` | `/api/dataset` | `x-editor-pin` | Replaces the current dataset |
